@@ -1,0 +1,19 @@
+<!-- Nhúng vào THẺ <manifest> (android.extra_manifest_xml) — KHÔNG có thẻ <manifest> bao ngoài.
+     Android 11+ (API 30+) chặn query package/intent của app khác:
+     cần <queries> thì open_web (VIEW intent) và open_app (query launcher) mới thấy. -->
+<queries xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- open_web: mở https/http bằng trình duyệt -->
+    <intent>
+        <action android:name="android.intent.action.VIEW" />
+        <data android:scheme="https" />
+    </intent>
+    <intent>
+        <action android:name="android.intent.action.VIEW" />
+        <data android:scheme="http" />
+    </intent>
+    <!-- open_app: liệt kê activity có launcher -->
+    <intent>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+</queries>

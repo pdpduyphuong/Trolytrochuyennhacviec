@@ -1,0 +1,88 @@
+# PLAN.md — Tiến độ dự án Trợ lý AI Xiaozhi (Python)
+
+> Quy tắc: đọc file này trước khi làm việc. Khi nhận yêu cầu mới → thêm checklist `- [ ]` tại đây. Làm xong + kiểm thử xong một bước → đổi thành `[x]` ngay. Không đánh dấu `[x]` nếu chưa kiểm thử thật. Bị chặn → giữ `[ ]` và ghi lý do ngay bên dưới.
+
+Trạng thái: **GĐ 0–5 xong, GĐ 6 xong trừ APK thật (chờ GitHub Actions của người dùng), GĐ 7 xong — 115/116 test xanh** — ngày 2026-12-18
+
+---
+
+## GĐ 0 — Khung dự án
+- [x] Tạo `AGENTS.md` (quy tắc workflow 3 mục + quyết định thiết kế)
+- [x] Tạo `PLAN.md` này với toàn bộ checklist GĐ 0–7
+- [x] Tạo cấu trúc thư mục `src/xiaozhi/`, `tests/`, `packaging/`, `pyproject.toml`, `requirements.txt`
+- [x] `config.py`: nạp/lưu cấu hình JSON (provider, API key, model, chế độ mạng) vào thư mục dữ liệu người dùng — test: tạo/lấy lại config (7 test)
+- [x] Setup logging + `.gitignore` (loại trừ key/secrets) — test: file log tạo được, setup lặp lại không nhân đôi handler
+- [x] Chạy `python -m pytest` toàn bộ phải xanh trước khi sang GĐ 1 — **8/8 passed (2026-12-18)**
+
+## GĐ 1 — Lõi trợ lý (LLM + hội thoại)
+- [x] `llm/base.py`: kiểu dữ liệu (ChatMessage, ToolSpec, ToolCall, ChatReply) + interface LLMClient — test: mock client hoạt động
+- [x] `llm/openai_compat.py`: client HTTP thuần (`requests`) gọi endpoint OpenAI-compatible, parse text + tool_calls — test: mock HTTP (no network) — 8 test
+- [x] `llm/presets.py`: preset Gemini (mặc định), Groq, OpenRouter, Ollama, OpenAI, mock — test: build_client đúng theo config, list_models
+- [x] `llm/prompt_tools.py`: chế độ tool calling bằng prompt JSON (fallback cho model không hỗ trợ function calling) — test: parse JSON từ câu trả lời mẫu — 5 test
+- [x] `llm/router.py`: 3 chế độ Tự động / Chỉ Gemini / Chỉ Offline, tự fallback khi lỗi mạng hay `429` — test: mô phỏng lỗi mạng → chuyển provider — 9 test
+- [x] `storage/db.py`: SQLite lưu lịch sử hội thoại — test: lưu/đọc lại với db tạm — 4 test (kèm nhắc việc)
+- [x] `core/assistant.py`: bộ điều phối (tin nhắn → LLM → tool → trả lời, tối đa 5 vòng) — test: dùng mock LLM + tool giả lập — 5 test
+- [x] `main.py` + `__main__.py`: CLI chat (`python -m xiaozhi --cli "xin chào"`), chế độ `--provider mock` chạy offline — test: chạy thật bằng subprocess (6 test)
+- [x] Chạy `python -m pytest` toàn bộ xanh — **46/46 passed (2026-12-18)**
+
+## GĐ 2 — Công cụ (mở web, mở ứng dụng, nhắc việc)
+- [x] `tools/registry.py`: đăng ký tool + JSON schema + dispatch an toàn — test: gọi đúng/sai tên, thiếu tham số, trùng tên — 8 test
+- [x] `tools/web.py`: `open_url` (chỉ http/https, có `dry_run` cho test) — test: dry_run + từ chối ftp/file/javascript — 8 test
+- [x] `tools/apps.py` + `adapters/app_launcher.py`: `open_app` cho Windows (`shutil.which`/`os.startfile`) và Android (jnius, có guard) — test: dry_run trên Windows, tìm notepad thật, tên lạ báo lỗi, thiếu jnius báo "Android". **Đã sửa bug:** đường dẫn phổ biến từng gán nhầm Chrome cho mọi app lạ
+- [x] `tools/system.py`: `get_time`, `get_date` — test: đúng định dạng tiếng Việt
+- [x] `tools/reminders.py`: thêm/liệt kê/huỷ nhắc việc + `ReminderService` (SQLite + APScheduler + thông báo) — test: db tạm, gọi check đến hạn thủ công, notifier lỗi không sập service — 9 test
+- [x] `adapters/notifier.py`: thông báo Windows (plyer) / Android (jnius) / fallback in log — test: không ném exception
+- [x] Ghép tool vào assistant: LLM thật (mock) gọi tool và kết quả quay lại — test: vòng tool-call hoàn chỉnh (add_reminder → db, open_url dry_run) + CLI end-to-end đã chạy thật
+- [x] Chạy `python -m pytest` toàn bộ xanh — **80 passed, 1 skipped (test Android, đúng chủ đích) (2026-12-18)**
+
+## GĐ 3 — Giọng nói (STT/TTS)
+- [x] `voice/recorder.py`: ghi âm WAV đa nền tảng (Windows: sounddevice+numpy; Android: jnius — guard) — test: ghi 0.4s ra WAV 16kHz hợp lệ (mic thật), guard Android đúng
+- [x] `voice/tts.py`: `edge-tts` sinh MP3 tiếng Việt + phát (pygame trên PC, MediaPlayer jnius trên Android) — test: sinh MP3 thật + phát qua loa (cần mạng — đã chạy thật)
+- [x] `voice/stt.py`: STT qua OpenAI-compatible `/audio/transcriptions` (Groq/Whisper) — test: mock HTTP — 5 test (thành công, 429, mất mạng, thiếu file)
+- [x] Chế độ offline PC: import có guard cho faster-whisper/Piper (chưa cài → ghi chú) — test: import không crash, báo rõ hướng cài
+- [x] Push-to-talk trong assistant (`ask_from_audio`): mic → STT → chat — test: mock STT (kể cả STT rỗng/mất mạng)
+- [x] Chạy `python -m pytest` toàn bộ xanh — **94 passed, 1 skipped (2026-12-18)**
+
+## GĐ 4 — Giao diện Kivy
+- [x] `app/kivy_app.py`: App chính, màn hình Chat (bong bóng, ô nhập, nút mic), responsive điện thoại/máy tính bảng/PC — **đã sửa 3 bug khi kiểm thử thật:** trùng screen (KV + Python), tên `config` đụng thuộc tính ConfigParser của Kivy (đổi thành `app_config`), tạo widget ngoài main thread (tự chuyển về main thread)
+- [x] Màn hình Cài đặt: chọn provider (preset), dán API key, chế độ mạng (Tự động/Gemini/Offline), chọn model, nút "Kiểm tra kết nối" + "Tải danh sách model"
+- [x] Màn hình Nhắc việc: danh sách + thêm/huỷ
+- [x] Smoke test: khởi tạo App + build widget tree trong test (không vào vòng lặp sự kiện) — 9 test UI
+- [x] Kiểm thử GUI thật: cửa sổ mở, chuyển đủ 3 màn hình, chat mock ("xin chào", "mở google.com"), trạng thái "Đang dùng: mock", ReminderService start/stop sạch, exit code 0 (script Clock tự đóng sau 4s)
+- [x] Chạy `python -m pytest` toàn bộ xanh — **104 passed, 1 skipped (2026-12-18)**
+
+## GĐ 5 — Đóng gói Windows
+- [x] `packaging/windows/xiaozhi.spec` (PyInstaller, ẩn console, đóng data) — test: build ra `dist/Xiaozhi/Xiaozhi.exe` thành công
+- [x] Chạy exe đã build: `Xiaozhi.exe --cli --provider mock "xin chào"` → exit 0, có trả lời, tạo history.db; exe GUI mở cửa sổ, sống >7s
+- [x] `packaging/windows/installer.iss` (Inno Setup) — test: cài Inno Setup 6.7.3 qua winget, biên dịch `XiaozhiSetup.exe` (68.4 MB), **cài silent thật** → chạy được → gỡ sạch. **Đã sửa 2 lỗi:** comment `#`→`;`, bỏ `Vietnamese.isl` (Inno không có), `x64`→`x64compatible`
+- [x] Ghi hướng dẫn build vào README — *(hoàn thành ở GĐ 7)*
+
+## GĐ 6 — Đóng gói Android (Buildozer + GitHub Actions)
+- [x] `config.py`: thư mục dữ liệu Android (`ANDROID_PRIVATE`/`ANDROID_ARGUMENT`) thay vì `~/.xiaozhi` — test: monkeypatch env + `sys.platform` (3 test)
+- [x] `voice/tts.py`: `speak()` trên Android dùng TTS hệ thống (jnius `TextToSpeech`, chờ `onInit`) — không phụ thuộc edge-tts — test: fake `jnius` trong `sys.modules` (nói được / thiếu jnius báo lỗi / PC giữ nguyên edge-tts)
+- [x] `src/main.py`: entry point Android (set `KIVY_NO_ARGS` + cắt `sys.argv` trước khi chạy) — test: import đặt đúng env, `main_android()` cắt argv còn 1 phần tử
+- [x] `packaging/android/buildozer.spec` (quyền mic/notify/internet, `<queries>` qua `extra_manifest_xml`, requirements chỉ gồm package có recipe p4a — **đã đối chiếu danh sách recipe thật của python-for-android**: requests/plyer/apscheduler là pure-python → pip tự cài) — test: configparser đọc được + **`Buildozer.check_configuration_tokens()` chạy thật → TOKENS_OK**
+- [x] `packaging/android/extra_manifest.xml`: `<queries>` cho `open_web`/`open_app` trên Android 11+ — test: parse XML, root = `queries`
+- [x] `.github/workflows/android.yml`: JDK 17 + cache `.buildozer` + copy spec về gốc + `buildozer android debug` + upload `bin/*.apk` — test: PyYAML parse + assert đủ bước
+- [ ] APK thật chỉ build được sau khi push lên GitHub (cần tài khoản người dùng) → giữ `[ ]` cho tới khi có artifact, ghi lý do
+- [x] Ghi hướng dẫn build APK vào README — *README mục 3 (cả 3 cách: GitHub Actions / local WSL / lưu ý)*
+
+## GĐ 8 — Git & APK thật (19/12/2026)
+- [ ] Cấu hình git (identity local nếu chưa có) — test: `git config user.name/user.email` có giá trị
+- [ ] `git init` + commit lần đầu toàn dự án — test: `git status` sạch, `git log --oneline` có commit
+- [ ] Rà `.gitignore`: file chứa API key (`config.json`), `dist/`, `build/`, `*.db`, `.kivy` không bị commit — test: `git check-ignore -v` từng loại
+- [ ] Push lên GitHub (cần tài khoản/repo của người dùng) → giữ `[ ]` + ghi lý do nếu bị chặn
+- [ ] Chờ workflow "Android APK" trên Actions chạy xanh → tải artifact APK thật → giữ `[ ]` cho tới khi có file `.apk`
+- [ ] Cài APK lên điện thoại/tablet thật, kiểm thử: mở app, chat mock, mic, nhắc việc — ghi kết quả tại đây
+
+## GĐ 7 — Hoàn thiện
+- [x] `README.md`: hướng dẫn cài, lấy API key Gemini, chạy dev, build exe/APK, cấu hình offline, giới hạn đã biết
+- [x] Chạy toàn bộ `python -m pytest` lần cuối + thử `python -m xiaozhi --cli --provider mock "mở google.com"` có gọi tool — **115 passed, 1 skipped; CLI gọi `open_url` thật, exit 0 (2026-12-18)**
+- [x] Rà lại AGENTS.md cho khớp thực tế (bỏ "chưa có mã nguồn", cập nhật TTS Android, entry point, yêu cầu copy buildozer.spec)
+
+---
+
+## Ghi chú bị chặn / rủi ro
+- **GĐ 3 STT offline & Piper/faster-whisper trên PC:** chưa cài (trọng lượng lớn) — import có guard, cài thêm khi cần.
+- **GĐ 6 APK:** máy không có Java/WSL/Docker → build bắt buộc qua GitHub Actions; chờ tài khoản GitHub của người dùng.
+- **Nhắc việc khi Android tắt app:** cần AlarmManager native — ngoài phạm vi bản đầu (ghi ở AGENTS.md).

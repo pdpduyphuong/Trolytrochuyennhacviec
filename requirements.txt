@@ -1,0 +1,17 @@
+# Lõi
+requests>=2.31
+# Giọng nói
+edge-tts>=6.1
+numpy>=1.26
+sounddevice>=0.4
+# Nhắc việc + thông báo
+APScheduler>=3.10
+plyer>=2.1
+# Giao diện
+kivy>=2.3
+# Phát âm thanh TTS
+pygame>=2.5
+# Dev / build
+pytest>=8.0
+pyyaml>=6.0
+pyinstaller>=6.0

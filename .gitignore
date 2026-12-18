@@ -1,0 +1,31 @@
+# Bí mật
+*.key
+.env
+secrets/
+config.local.json
+# file cấu hình cục bộ chứa API key (dữ liệu người dùng — không được commit)
+config.json
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+
+# Build
+*.spec.bak
+packaging/windows/build/
+
+# Dữ liệu/runtime
+*.db
+*.log
+*.mp3
+*.wav
+
+# IDE
+.idea/
+.vscode/
