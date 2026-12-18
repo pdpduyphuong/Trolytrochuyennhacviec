@@ -68,10 +68,10 @@ Trạng thái: **GĐ 0–5 xong, GĐ 6 xong trừ APK thật (chờ GitHub Actio
 - [x] Ghi hướng dẫn build APK vào README — *README mục 3 (cả 3 cách: GitHub Actions / local WSL / lưu ý)*
 
 ## GĐ 8 — Git & APK thật (19/12/2026)
-- [ ] Cấu hình git (identity local nếu chưa có) — test: `git config user.name/user.email` có giá trị
-- [ ] `git init` + commit lần đầu toàn dự án — test: `git status` sạch, `git log --oneline` có commit
-- [ ] Rà `.gitignore`: file chứa API key (`config.json`), `dist/`, `build/`, `*.db`, `.kivy` không bị commit — test: `git check-ignore -v` từng loại
-- [ ] Push lên GitHub (cần tài khoản/repo của người dùng) → giữ `[ ]` + ghi lý do nếu bị chặn
+- [x] Cấu hình git (identity local: `pdpdu <pdpdu@users.noreply.github.com>` — user đã chọn) — test: `git config user.name/user.email` có giá trị
+- [x] `git init -b main` + commit lần đầu toàn dự án — test: `git status` sạch (CLEAN=True), `git log --oneline` có commit `5108406` (59 file, không file >2MB)
+- [x] Rà `.gitignore`: thêm `config.json` + `.pytest_cache/` — test: `git check-ignore -v` đúng 6/6 (`config.json`, `dist/`, `build/`, `*.db`, `*.log`, `.pytest_cache/`)
+- [ ] Push lên GitHub — **đang chờ user tạo repo rồi gửi URL** (user chọn cách tự tạo trên github.com)
 - [ ] Chờ workflow "Android APK" trên Actions chạy xanh → tải artifact APK thật → giữ `[ ]` cho tới khi có file `.apk`
 - [ ] Cài APK lên điện thoại/tablet thật, kiểm thử: mở app, chat mock, mic, nhắc việc — ghi kết quả tại đây
 
