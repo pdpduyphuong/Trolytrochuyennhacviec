@@ -318,7 +318,11 @@ def test_workflow_clone_p4a_va_patch_truoc_khi_build():
     p4a_run = runs[p4a_idx]
     assert "python-for-android" in p4a_run
     assert "-b master" in p4a_run
-    assert "$HOME/.buildozer/android/platform/python-for-android" in p4a_run
+    # buildozer dùng .buildozer TRONG thư mục dự án (không phải ~/.buildozer)
+    assert ".buildozer/android/platform/python-for-android" in p4a_run
+    assert "$HOME/.buildozer" not in p4a_run, (
+        "p4a phải nằm trong .buildozer của dự án, không phải ~/.buildozer"
+    )
 
     build_idx = next((i for i, r in enumerate(runs) if "android debug" in r), None)
     assert build_idx is not None, "thiếu bước build APK"

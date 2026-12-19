@@ -63,9 +63,11 @@ jobs:
       # p4a do buildozer clone lúc build → clone trước để vá được (PLAN GĐ 9):
       # requirements.txt chứa URL wheel android nhưng pip cài cuối thiếu
       # --platform → "is not a supported wheel on this platform"
+      # CHÚ Ý: buildozer tìm p4a ở .buildozer NGAY TRONG thư mục dự án
+      # (không phải ~/.buildozer — chỗ đó chỉ chứa SDK/NDK)
       - name: Clone p4a + vá cài pure-python (thêm --platform android)
         run: |
-          P4A_DIR="$HOME/.buildozer/android/platform/python-for-android"
+          P4A_DIR="$PWD/.buildozer/android/platform/python-for-android"
           if [ ! -d "$P4A_DIR/.git" ]; then
             mkdir -p "$(dirname "$P4A_DIR")"
             git clone -b master --single-branch https://github.com/kivy/python-for-android.git "$P4A_DIR"

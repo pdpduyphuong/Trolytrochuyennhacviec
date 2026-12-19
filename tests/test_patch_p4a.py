@@ -110,3 +110,34 @@ def test_find_p4a_build_py_thieu_thi_bao_loi(tmp_path: Path):
     assert patch_p4a.find_p4a_build_py(str(p4a_root)) == (
         p4a_root / "pythonforandroid" / "build.py"
     ).resolve()
+
+
+def test_find_p4a_build_py_tim_theo_cwd_truoc(tmp_path: Path, monkeypatch):
+    """buildozer đặt p4a trong .buildozer CỦA DỰ ÁN (run #5 vá nhầm
+    ~/.buildozer → code chưa vá nên vẫn lỗi) → phải dò cwd trước."""
+    proj = tmp_path / "du-an"
+    p4a = proj / ".buildozer" / "android" / "platform" / "python-for-android"
+    (p4a / "pythonforandroid").mkdir(parents=True)
+    (p4a / "pythonforandroid" / "build.py").write_text(
+        REAL_SNIPPET, encoding="utf-8"
+    )
+    monkeypatch.chdir(proj)
+    found = patch_p4a.find_p4a_build_py(None)
+    assert found == (p4a / "pythonforandroid" / "build.py").resolve()
+    # ưU tiên bản trong dự án ngay cả khi ~/.buildozer cũng có
+    home_p4a = (
+        tmp_path / "home" / ".buildozer" / "android" / "platform"
+        / "python-for-android"
+    )
+    (home_p4a / "pythonforandroid").mkdir(parents=True)
+    (home_p4a / "pythonforandroid" / "build.py").write_text(
+        REAL_SNIPPET, encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        patch_p4a.Path, "home", staticmethod(lambda: tmp_path / "home")
+    )
+    assert patch_p4a.find_p4a_build_py(None) == found
+    # danh sách 2 ứng viên đúng thứ tự: dự án trước, home sau
+    cands = patch_p4a.candidate_dirs(proj)
+    assert cands[0] == p4a
+    assert cands[1] == home_p4a

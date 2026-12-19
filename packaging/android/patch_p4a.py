@@ -52,6 +52,17 @@ REPLACED_LINE = (
 )
 
 
+def candidate_dirs(cwd: Path | None = None) -> list[Path]:
+    """Các thư mục p4a có thể có: buildozer dùng `.buildozer` NGAY TRONG
+    thư mục dự án (platform_dir = buildozer_dir/android/platform), còn
+    `~/.buildozer` chỉ chứa SDK/NDK → phải dò cả hai."""
+    cwd = Path.cwd() if cwd is None else Path(cwd)
+    return [
+        cwd / ".buildozer" / "android" / "platform" / "python-for-android",
+        Path.home() / ".buildozer" / "android" / "platform" / "python-for-android",
+    ]
+
+
 def find_p4a_build_py(arg: str | None = None) -> Path:
     """Đường dẫn pythonforandroid/build.py của p4a đang dùng trên máy."""
     if arg:
@@ -59,23 +70,20 @@ def find_p4a_build_py(arg: str | None = None) -> Path:
         if p.is_file():
             return p.resolve()
         p = p / "pythonforandroid" / "build.py"
-    else:
-        p = (
-            Path.home()
-            / ".buildozer"
-            / "android"
-            / "platform"
-            / "python-for-android"
-            / "pythonforandroid"
-            / "build.py"
-        )
-    if not p.is_file():
-        raise SystemExit(
-            f"ERROR: không thấy p4a build.py tại {p} "
-            "(clone p4a trước: git clone -b master --single-branch "
-            "https://github.com/kivy/python-for-android.git <thu_muc>)"
-        )
-    return p.resolve()
+        if not p.is_file():
+            raise SystemExit(f"ERROR: không thấy p4a build.py tại {p}")
+        return p.resolve()
+    for d in candidate_dirs():
+        p = d / "pythonforandroid" / "build.py"
+        if p.is_file():
+            return p.resolve()
+    searched = ", ".join(str(d) for d in candidate_dirs())
+    raise SystemExit(
+        "ERROR: không thấy p4a build.py (đã tìm: "
+        f"{searched}). Clone p4a trước: git clone -b master --single-branch "
+        "https://github.com/kivy/python-for-android.git "
+        "<thu_muc>/.buildozer/android/platform/python-for-android"
+    )
 
 
 def patch_source(src: str) -> tuple[str, bool]:
