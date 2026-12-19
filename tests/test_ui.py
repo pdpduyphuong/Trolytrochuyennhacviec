@@ -131,3 +131,59 @@ def test_refresh_reminders_populates(app):
     app.refresh_reminders()
     box = app._root_layout.reminders.ids.rem_list
     assert len(box.children) == 2
+
+
+# -- GĐ 12: nút mic + quyền RECORD_AUDIO --------------------------------------
+def test_mic_da_co_quyen_chay_ngay(app, monkeypatch):
+    from xiaozhi.voice import permission as perm_mod
+
+    monkeypatch.setattr(perm_mod, "has_permission", lambda *a, **k: True)
+    started = []
+    monkeypatch.setattr(app, "_start_mic_job", lambda: started.append(1))
+    app.mic_pressed()
+    assert started == [1]
+    assert not getattr(app, "_mic_waiting", False)
+
+
+def test_mic_chua_co_quyen_xin_roi_chay_tiep(app, monkeypatch):
+    from xiaozhi.voice import permission as perm_mod
+
+    monkeypatch.setattr(perm_mod, "has_permission", lambda *a, **k: False)
+    captured = {}
+    monkeypatch.setattr(perm_mod, "request_permission", lambda cb: captured.setdefault("cb", cb))
+    started = []
+    monkeypatch.setattr(app, "_start_mic_job", lambda: started.append(1))
+
+    app.mic_pressed()
+    assert started == []  # chưa ghi âm khi chưa có quyền
+    assert app._mic_waiting is True
+    assert "xin quyền" in app._status_label().text.lower()
+
+    from kivy.clock import Clock
+
+    captured["cb"](True)  # user bấm Cho phép
+    Clock.tick()  # on_granted dùng schedule_once → chạy trên main thread
+    assert started == [1]
+    assert app._mic_waiting is False
+
+
+def test_mic_tu_choi_quyen_thong_bao_ro(app, monkeypatch):
+    from xiaozhi.voice import permission as perm_mod
+
+    monkeypatch.setattr(perm_mod, "has_permission", lambda *a, **k: False)
+    captured = {}
+    monkeypatch.setattr(perm_mod, "request_permission", lambda cb: captured.setdefault("cb", cb))
+    started = []
+    monkeypatch.setattr(app, "_start_mic_job", lambda: started.append(1))
+    before = len(app.chat_screen.ids.messages.children)
+
+    app.mic_pressed()
+    captured["cb"](False)  # user bấm Từ chối
+    from kivy.clock import Clock
+
+    Clock.tick()
+    assert started == []
+    assert app._mic_waiting is False
+    # có thêm 1 bong bóng lỗi với hướng dẫn bật quyền (Bubble là Label)
+    assert len(app.chat_screen.ids.messages.children) == before + 1
+    assert "chưa cho phép dùng mic" in app.chat_screen.ids.messages.children[0].text

@@ -154,7 +154,7 @@ class Assistant:
         if stt_fn is None:
             from xiaozhi.voice.stt import transcribe
 
-            cfg = stt_config or self.config.stt
+            cfg = stt_config or self.config.effective_stt()
             stt_fn = lambda p: transcribe(Path(p), cfg)  # noqa: E731
         try:
             text = stt_fn(wav_path)

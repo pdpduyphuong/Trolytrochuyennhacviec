@@ -8,7 +8,7 @@ import pytest
 
 from xiaozhi.config import MODE_ONLINE, AppConfig
 from xiaozhi.core.assistant import Assistant
-from xiaozhi.llm.base import LLMNetworkError, LLMRateLimitError
+from xiaozhi.llm.base import LLMAuthError, LLMNetworkError, LLMRateLimitError
 from xiaozhi.llm.mock_client import MockLLMClient
 from xiaozhi.llm.router import LLMRouter
 from xiaozhi.voice import recorder, stt, tts
@@ -160,3 +160,92 @@ def test_ask_from_audio_stt_failure(tmp_path):
 
     result = asst.ask_from_audio(_wav(tmp_path), stt_fn=broken)
     assert "Không nghe được" in result.error
+
+
+# -- GĐ 12: STT Gemini native + mime + định dạng file Android -------------------
+def _fake_post_gemini(monkeypatch, response=None, exc=None, seen=None):
+    def post(url, **kwargs):
+        assert ":generateContent" in url, url
+        if seen is not None:
+            seen["url"] = url
+            seen["headers"] = kwargs.get("headers")
+            seen["json"] = kwargs.get("json")
+        if exc:
+            raise exc
+        return response
+
+    monkeypatch.setattr(stt.requests, "post", post)
+
+
+def test_stt_gemini_native_thanh_cong(monkeypatch, tmp_path):
+    resp = FakeResp(payload={"candidates": [{"content": {"parts": [{"text": "xin chào"}]}}]})
+    seen = {}
+    _fake_post_gemini(monkeypatch, response=resp, seen=seen)
+    cfg = {"provider": "gemini", "api_key": "KEY_GEMINI", "model": ""}
+    out = stt.transcribe(_wav(tmp_path), cfg)
+    assert out == "xin chào"
+    assert seen["headers"]["x-goog-api-key"] == "KEY_GEMINI"
+    assert "gemini-3.5-flash-lite" in seen["url"]  # model mặc định
+    # audio gửi kèm đúng mime theo đuôi file
+    part = seen["json"]["contents"][0]["parts"][0]["inline_data"]
+    assert part["mime_type"] == "audio/wav"
+    assert len(part["data"]) > 100  # base64 thật
+
+
+def test_stt_gemini_config_cu_conoi_whisper_1(monkeypatch, tmp_path):
+    """Config cũ còn model='whisper-1' → vẫn phải gọi model Gemini (không 404)."""
+    resp = FakeResp(payload={"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
+    seen = {}
+    _fake_post_gemini(monkeypatch, response=resp, seen=seen)
+    cfg = {"provider": "gemini", "api_key": "K", "model": "whisper-1"}
+    assert stt.transcribe(_wav(tmp_path), cfg) == "ok"
+    assert "gemini-3.5-flash-lite" in seen["url"]
+
+
+def test_stt_gemini_404_model(monkeypatch, tmp_path):
+    _fake_post_gemini(monkeypatch, response=FakeResp(status_code=404, text="no model"))
+    with pytest.raises(stt.STTError, match="404"):
+        stt.transcribe(_wav(tmp_path), {"provider": "gemini", "api_key": "K"})
+
+
+def test_stt_gemini_429_va_401(monkeypatch, tmp_path):
+    _fake_post_gemini(monkeypatch, response=FakeResp(status_code=429, text="full"))
+    with pytest.raises(LLMRateLimitError):
+        stt.transcribe(_wav(tmp_path), {"provider": "gemini", "api_key": "K"})
+    _fake_post_gemini(monkeypatch, response=FakeResp(status_code=401, text="sai key"))
+    with pytest.raises(LLMAuthError):
+        stt.transcribe(_wav(tmp_path), {"provider": "gemini", "api_key": "K"})
+
+
+def test_stt_gemini_thieu_key_bao_ro(monkeypatch, tmp_path):
+    called = []
+    monkeypatch.setattr(stt.requests, "post", lambda *a, **k: called.append(1))
+    with pytest.raises(stt.STTError, match="API key"):
+        stt.transcribe(_wav(tmp_path), {"provider": "gemini", "api_key": ""})
+    assert not called  # không gửi request khi thiếu key
+
+
+def test_mime_of_theo_duoi_file(tmp_path):
+    assert stt.mime_of("a.wav") == "audio/wav"
+    assert stt.mime_of("a.m4a") == "audio/mp4"
+    assert stt.mime_of("a.M4A") == "audio/mp4"
+    assert stt.mime_of("a.mp3") == "audio/mpeg"
+    assert stt.mime_of("a.xyz") == "audio/wav"
+
+
+def test_record_android_dung_duoi_m4a(monkeypatch, tmp_path):
+    """Android ghi AAC/MPEG_4 → file PHẢI là .m4a (bug cũ: tên .wav, mime sai)."""
+    monkeypatch.setattr(recorder, "is_android", lambda: True)
+    seen = {}
+
+    def fake_record_android(seconds, out_path):
+        seen["path"] = out_path
+        return out_path
+
+    monkeypatch.setattr(recorder, "_record_android", fake_record_android)
+    out = recorder.record(1.0, out_path=tmp_path / "a.wav")
+    assert out.suffix == ".m4a"
+    assert seen["path"].suffix == ".m4a"
+    # đã đúng đuôi thì giữ nguyên
+    out2 = recorder.record(1.0, out_path=tmp_path / "b.m4a")
+    assert out2.suffix == ".m4a"

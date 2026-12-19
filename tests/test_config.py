@@ -74,3 +74,42 @@ def test_api_key_env_override(tmp_path, monkeypatch):
     assert cfg.api_key_for("gemini") == "tu-moi-truong"
     monkeypatch.delenv("XIAOZHI_API_KEY_GEMINI")
     assert cfg.api_key_for("gemini") == "tu-file"
+
+
+# ------------------------------------------------- STT mặc định + key fallback (GĐ 12)
+def test_stt_mac_dinh_dung_gemini(tmp_path, monkeypatch):
+    monkeypatch.delenv("XIAOZHI_API_KEY_GEMINI", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    cfg = AppConfig.load(tmp_path / CONFIG_FILE_NAME)
+    assert cfg.stt["provider"] == "gemini"
+    assert cfg.stt["model"] == ""  # rỗng = mặc định theo provider
+
+
+def test_effective_stt_fallback_key_gemini(tmp_path, monkeypatch):
+    """STT Gemini chưa có key riêng → dùng chung key LLM Gemini (dán 1 key)."""
+    monkeypatch.delenv("XIAOZHI_API_KEY_GEMINI", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    cfg = AppConfig.load(tmp_path / CONFIG_FILE_NAME)
+    cfg.set_provider_field("gemini", api_key="key-gemini-cua-toi")
+    stt = cfg.effective_stt()
+    assert stt["provider"] == "gemini"
+    assert stt["api_key"] == "key-gemini-cua-toi"
+
+
+def test_effective_stt_khong_ghi_de_key_rieng(tmp_path, monkeypatch):
+    monkeypatch.delenv("XIAOZHI_API_KEY_GEMINI", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    cfg = AppConfig.load(tmp_path / CONFIG_FILE_NAME)
+    cfg.set_provider_field("gemini", api_key="key-llm")
+    cfg.stt["api_key"] = "key-stt-rieng"
+    assert cfg.effective_stt()["api_key"] == "key-stt-rieng"
+
+
+def test_effective_stt_openai_khong_fallback(tmp_path, monkeypatch):
+    """Provider openai (Groq) KHÔNG được lấy key Gemini (key khác nhau)."""
+    monkeypatch.delenv("XIAOZHI_API_KEY_GEMINI", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    cfg = AppConfig.load(tmp_path / CONFIG_FILE_NAME)
+    cfg.set_provider_field("gemini", api_key="key-gemini")
+    cfg.stt["provider"] = "openai"
+    assert cfg.effective_stt()["api_key"] == ""

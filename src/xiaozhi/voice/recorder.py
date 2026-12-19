@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import logging
-import tempfile
 import wave
 from pathlib import Path
 
@@ -55,6 +54,10 @@ def record(seconds: float = 3.0, out_path: Path | None = None, samplerate: int =
         out_path = _voice_dir() / f"rec_{int(seconds * 1000)}ms.wav"
 
     if is_android():
+        # MediaRecorder ghi AAC/MPEG_4 — PHẢI đặt đuôi .m4a đúng nội dung file
+        # (bug cũ: đặt tên .wav rồi gửi mime audio/wav → server STT từ chối)
+        if out_path.suffix.lower() != ".m4a":
+            out_path = out_path.with_suffix(".m4a")
         return _record_android(seconds, out_path)
 
     import numpy as np
@@ -104,7 +107,6 @@ def _record_android(seconds: float, out_path: Path) -> Path:
 
 
 def record_to_temp(seconds: float = 3.0) -> Path:
-    """Ghi vào thư mục tạm (dùng cho nút mic trong UI)."""
-    tmp = Path(tempfile.gettempdir()) / "xiaozhi_voice"
-    tmp.mkdir(exist_ok=True)
-    return record(seconds, out_path=tmp / f"ptt_{int(seconds * 1000)}ms.wav")
+    """Ghi vào thư mục dữ liệu app (dùng cho nút mic trong UI) — dùng
+    `_voice_dir()` chứ không tempfile: Android không có /tmp."""
+    return record(seconds, out_path=_voice_dir() / f"ptt_{int(seconds * 1000)}ms.wav")

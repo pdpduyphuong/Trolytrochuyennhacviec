@@ -114,6 +114,29 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] Push `c5ab864` → Actions build APK bản vá Gemini — **run #8 `success`** (Build APK + Upload APK xanh, job xong 06:56:03Z); tải artifact → ghi đè `dist/xiaozhi-0.1.0-arm64-v8a-debug.apk` **29.957.581 byte** (sha256 `70b25cf24f589362`), kiểm tra zip/APK hợp lệ (manifest, dex, 13 file `lib/arm64-v8a/`) — **2026-12-19**
 - [ ] Android: hướng dẫn user dán key ở màn hình Cài đặt (config trên máy nằm trong app private dir, không ghi từ PC được)
 
+## GĐ 12 — Mic + STT trên Android (19/12/2026)
+> User báo: app Android chạy được rồi nhưng **chưa dùng mic được**. Đã rà code → 3 nguyên nhân có thể: (1) chưa xin quyền mic runtime (`RECORD_AUDIO` chỉ có trong manifest, Android 6+ phải xin lúc chạy); (2) `stt.api_key` mặc định rỗng → STT Groq 401 (user chỉ có key Gemini); (3) bug format: Android ghi **AAC/MPEG_4** nhưng đặt tên `.wav` rồi gửi mime `audio/wav` → server từ chối.
+> Đã test thật (19/12): endpoint OpenAI-compat `/audio/transcriptions` của Gemini → **404 (không tồn tại)**; nhưng **Gemini native `generateContent` + inline audio → 200, trả text trong 1.6s** (audio mẫu SAPI) → chọn con đường native.
+- [x] `voice/stt.py`: nhánh STT **Gemini native** (`POST .../models/{model}:generateContent`, header `x-goog-api-key`, `inline_data` base64 + prompt tiếng Việt) — chọn theo `stt.provider == "gemini"`; mime tính theo đuôi file (`.wav→audio/wav`, `.m4a→audio/mp4`, `.mp3→audio/mpeg`); map lỗi 429/401/404 đúng kiểu exception cũ — **8 test** (`test_stt_gemini_*`, `test_mime_of_*`) — endpoint OpenAI-compat cũ của Gemini đã test thật 404 nên bỏ, giữ nhánh `openai` cho Groq
+- [x] `config.py`: `stt` mặc định mới — `provider: "gemini"`, `model: ""` (rỗng = mặc định provider; **guard**: config cũ còn `whisper-1` → tự bỏ, không gọi nhầm model 404) + `AppConfig.effective_stt()`: key rỗng → fallback `api_key_for("gemini")` — **4 test** (fallback đúng, không ghi đè key riêng, openai không fallback)
+- [x] `recorder.py`: Android ghi ra **`.m4a`** (đúng nội dung AAC); PC giữ `.wav`; `record_to_temp` bỏ `tempfile` (Android không có `/tmp`) — test `test_record_android_dung_duoi_m4a`
+- [x] Quyền mic runtime: module `voice/permission.py` (`has_permission`/`request_permission` dùng `android.permissions` của p4a — **đã đọc source p4a**: cb nhận `(permissions, grant_results: list[bool])`, có case list rỗng khi bị ngắt → check lại) + `kivy_app.mic_pressed` xin quyền **trên main thread trước khi ghi** (đã cấp → chạy ngay; chưa → xin rồi chạy tiếp qua `Clock.schedule_once`; từ chối → bubble lỗi hướng dẫn bật quyền) — **6 test** giả lập `android.permissions` trong sys.modules
+- [x] Nối pipeline: `mic_pressed` + `assistant.ask_from_audio` dùng `effective_stt()`; lỗi hiện bubble lỗi tiếng Việt — **3 test UI** (có quyền → chạy ngay, xin rồi chạy tiếp, từ chối → bubble)
+- [x] `python -m pytest` toàn bộ xanh — **166 passed, 1 skipped (2026-12-19)**
+- [x] Thử thật trên PC end-to-end: **mic thật ghi 4s (128KB WAV) → STT Gemini native** với key từ config → tiếng Anh nhận đúng *"Hello Zaza. Today is Saturday, the 19th of"* (độ chính xác acoustic tốt; tiếng Việt bị bẻ do giọng SAPI đọc phoneme Anh — không phải lỗi app)
+- [ ] Build APK mới (Actions) → user cài, test mic trên điện thoại — **chờ user xác nhận** (ghi lỗi/hiện tượng nếu còn)
+
+## GĐ 13 — Mô hình local nhúng (llama.cpp) cho Android (19/12/2026)
+> User báo: **mô hình local chưa chạy được**. Hiện tại: Android không có Ollama (localhost:11434 không có gì) và llama.cpp chưa từng được nhúng (README đã ghi "để sau") → chế độ Offline trên Android tất yếu lỗi. AGENTS.md chốt: llama.cpp nhúng + GGUF 1–4B tải trong app.
+- [ ] **Điều tra 1:** llama.cpp prebuilt Windows (release `ggml-org/llama.cpp`, zip cpu-x64 có `llama.dll`) + tải 1 GGUF nhỏ (≤500MB, Q4) để phát triển/test **ngay trên PC** — cùng version lấy `llama.h` làm căn cứ viết ctypes
+- [ ] **Điều tra 2:** p4a/buildozer đưa `.so` vào APK bằng cách nào (đọc source p4a/buildozer trên GitHub — `jniLibs`/`.so` trong src) + CI build `libllama.so`/`libggml*.so` bằng NDK (NDK đã cache) — ghi结论 vào đây trước khi code
+- [ ] `llm/llamacpp.py`: client `BaseLLMClient` qua `ctypes` (nạp lib theo thứ tự phụ thuộc, tokenize/decode/sample, chat loop, `ping()` = model file tồn tại) — test **thật local Windows**: nạp DLL + GGUF → ping OK, chat trả lời (cần mạng để tải model ở bước đầu)
+- [ ] `config.py` + `presets.py`: provider `llamacpp` (tham số: `lib_dir`, `model_path`, `n_ctx`) — trên Android `local_provider = "llamacpp"`, PC giữ `ollama` — test router fallback: mạng lỗi → local
+- [ ] Tải model trong app: nút ở Cài đặt (URL GGUF → data dir, có tiến độ, kiểm tra dung lượng trống, báo lỗi rõ) — test download với HTTP giả
+- [ ] CI: build llama.cpp arm64 trong workflow + đưa vào APK — test YAML/spec (không build thật local được)
+- [ ] APK mới → user test **tắt mạng → chat local** trên điện thoại — **chờ user xác nhận**
+- [ ] Cập nhật README/AGENTS/PLAN cho khớp (offline Android không còn "để sau")
+
 ## GĐ 7 — Hoàn thiện
 - [x] `README.md`: hướng dẫn cài, lấy API key Gemini, chạy dev, build exe/APK, cấu hình offline, giới hạn đã biết
 - [x] Chạy toàn bộ `python -m pytest` lần cuối + thử `python -m xiaozhi --cli --provider mock "mở google.com"` có gọi tool — **115 passed, 1 skipped; CLI gọi `open_url` thật, exit 0 (2026-12-18)**

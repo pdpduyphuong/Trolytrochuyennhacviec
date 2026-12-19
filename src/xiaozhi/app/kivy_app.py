@@ -465,6 +465,38 @@ class XiaozhiApp(App):
                 log.info("TTS bỏ qua: %s", exc)
 
     def mic_pressed(self) -> None:
+        if self._busy or getattr(self, "_mic_waiting", False):
+            return
+
+        from xiaozhi.voice import permission
+
+        if permission.has_permission():
+            self._start_mic_job()
+            return
+
+        # Android: chưa có quyền RECORD_AUDIO → xin trước (trên thread UI này)
+        self._mic_waiting = True
+        self._set_status("Đang xin quyền dùng mic...")
+
+        def on_granted(granted: bool) -> None:
+            # callback đến từ thread Java → lên main thread rồi xử lý
+            Clock.schedule_once(lambda _dt: self._mic_permission_done(granted), 0)
+
+        permission.request_permission(on_granted)
+
+    def _mic_permission_done(self, granted: bool) -> None:
+        self._mic_waiting = False
+        self._set_status("")
+        if granted:
+            self._start_mic_job()
+            return
+        self.add_message(
+            "error",
+            "Bạn chưa cho phép dùng mic. Vào Cài đặt Android → Ứng dụng → Xiaozhi "
+            "→ Quyền → bật \"Ghi âm\", rồi thử lại nhé.",
+        )
+
+    def _start_mic_job(self) -> None:
         if self._busy:
             return
 
@@ -473,7 +505,8 @@ class XiaozhiApp(App):
             from xiaozhi.voice import recorder, stt
 
             wav = recorder.record(3.0)
-            text = stt.transcribe(wav, self.app_config.stt)
+            # effective_stt(): key rỗng → dùng chung key Gemini (user dán 1 key)
+            text = stt.transcribe(wav, self.app_config.effective_stt())
             if not text:
                 self.add_message("error", "Không nghe rõ bạn nói gì")
                 self._set_status("")

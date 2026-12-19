@@ -119,9 +119,12 @@ class AppConfig:
             "local_provider": "ollama",
             "providers": deepcopy(DEFAULT_PROVIDERS),
             "stt": {
+                # "gemini" = native generateContent (dùng chung key LLM);
+                # "openai" = /audio/transcriptions (Groq/OpenAI)
+                "provider": "gemini",
                 "base_url": "https://api.groq.com/openai/v1",
                 "api_key": "",
-                "model": "whisper-1",
+                "model": "",  # rỗng = mặc định theo provider (gemini/whisper-1)
             },
             "tts": {
                 "voice": "vi-VN-HoaiMyNeural",
@@ -191,6 +194,17 @@ class AppConfig:
     @property
     def stt(self) -> dict[str, Any]:
         return self._data["stt"]
+
+    def effective_stt(self) -> dict[str, Any]:
+        """Cấu hình STT đã resolve key: nếu STT dùng Gemini mà chưa có key
+        riêng thì dùng chung key LLM Gemini (user chỉ dán một key duy nhất)."""
+        stt = deepcopy(self._data["stt"])
+        if (
+            str(stt.get("provider") or "").lower() == "gemini"
+            and not str(stt.get("api_key") or "").strip()
+        ):
+            stt["api_key"] = self.api_key_for("gemini")
+        return stt
 
     @property
     def tts(self) -> dict[str, Any]:
