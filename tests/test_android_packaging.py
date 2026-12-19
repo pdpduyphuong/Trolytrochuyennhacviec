@@ -283,3 +283,21 @@ def test_patch_script_nam_trong_repo():
     src = patch.read_text(encoding="utf-8")
     assert "is_prerelease" in src
     assert "build_tools_versions.append(parse(version))" in src
+
+
+def test_workflow_cai_libltdl_cho_recipe_libffi():
+    """GĐ 9: recipe libffi của p4a cần macro LT_SYS_SYMBOL_USCORE
+    (p4a ghi rõ trong docstring: `libltdl-dev` định nghĩa macro đó)."""
+    import yaml
+
+    data = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    steps = data["jobs"]["build-apk"]["steps"]
+    apt_run = next(
+        (str(s.get("run", "")) for s in steps if "apt-get install" in str(s.get("run", ""))),
+        "",
+    )
+    assert apt_run, "workflow thiếu bước apt-get install"
+    assert "libltdl-dev" in apt_run, "thiếu libltdl-dev → recipe libffi fail (LT_SYS_SYMBOL_USCORE)"
+    # các phụ thuộc autoreconf mà recipe libffi yêu cầu
+    for pkg in ("autoconf", "automake", "libtool"):
+        assert pkg in apt_run, f"thiếu {pkg}"
