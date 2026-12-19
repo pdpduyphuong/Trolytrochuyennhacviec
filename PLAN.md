@@ -110,6 +110,8 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] Test tự động: mặc định `online_provider == "gemini"` (`test_load_defaults_when_no_file` + `test_router_client_gemini_tao_duoc_client`); `api_key_for` đọc đúng từ file config tạm/env (`test_api_key_env_override`) — key giả trong test, không hardcode key thật
 - [x] Chạy `python -m pytest` toàn bộ xanh — **146 passed, 1 skipped (2026-12-19)**
 - [x] Chat thật qua Gemini (không env var, đọc config người dùng): `--check` OK; `"xin chào"` → `(gemini) Tôi là Xiaozhi...` exit 0; **vòng tool thật**: get_date+get_time + open_url → trả lời đúng, exit 0
+- [x] Build lại Windows sau khi sửa: `Xiaozhi.exe` mới (14.756.807 byte) — `--version`/`--check --provider gemini` exit 0, chat có tool `open_url` → `(gemini) Mình đã mở xong...` exit 0; `XiaozhiSetup.exe` mới (72.960.669 byte, ISCC tại `%LOCALAPPDATA%\Programs\Inno Setup 6`)
+- [x] Push `c5ab864` → Actions build APK bản vá Gemini — **run #8 `success`** (Build APK + Upload APK xanh, job xong 06:56:03Z); tải artifact → ghi đè `dist/xiaozhi-0.1.0-arm64-v8a-debug.apk` **29.957.581 byte** (sha256 `70b25cf24f589362`), kiểm tra zip/APK hợp lệ (manifest, dex, 13 file `lib/arm64-v8a/`) — **2026-12-19**
 - [ ] Android: hướng dẫn user dán key ở màn hình Cài đặt (config trên máy nằm trong app private dir, không ghi từ PC được)
 
 ## GĐ 7 — Hoàn thiện
