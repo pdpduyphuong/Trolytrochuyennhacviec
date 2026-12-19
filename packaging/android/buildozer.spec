@@ -46,3 +46,7 @@ android.allow_backup = True
 android.extra_manifest_xml = packaging/android/extra_manifest.xml
 
 # API/NDK: để trống = dùng mặc định của buildozer (api 33, ndk 23b) — đã test cùng bản buildozer
+
+# Tự chấp nhận license SDK: CI không có stdin để gõ "y" nên sdkmanager sẽ
+# bỏ qua build-tools;37.0.0 → "Aidl not found" → build chết (PLAN GĐ 9)
+android.accept_sdk_license = True

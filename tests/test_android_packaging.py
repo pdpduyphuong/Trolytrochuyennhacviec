@@ -207,6 +207,10 @@ def test_buildozer_spec_keys():
     manifest_key = app["android.extra_manifest_xml"]
     assert (ROOT / manifest_key).exists(), "extra_manifest_xml không tồn tại"
 
+    # GĐ 9: CI không gõ được "y" cho license SDK → sdkmanager sẽ bỏ qua
+    # build-tools → "Aidl not found" → build chết
+    assert app.getboolean("android.accept_sdk_license") is True
+
 
 def test_extra_manifest_is_queries_only():
     tree = ET.parse(EXTRA_MANIFEST)
