@@ -2,7 +2,7 @@
 
 > Quy tắc: đọc file này trước khi làm việc. Khi nhận yêu cầu mới → thêm checklist `- [ ]` tại đây. Làm xong + kiểm thử xong một bước → đổi thành `[x]` ngay. Không đánh dấu `[x]` nếu chưa kiểm thử thật. Bị chặn → giữ `[ ]` và ghi lý do ngay bên dưới.
 
-Trạng thái: **GĐ 0–5 xong, GĐ 6 xong trừ APK thật (chờ GitHub Actions của người dùng), GĐ 7 xong — 115/116 test xanh** — ngày 2026-12-18
+Trạng thái: **GĐ 0–9 xong (trừ bước cài APK lên máy thật của người dùng) — APK thật đã build thành công trên Actions, 132/133 test xanh** — ngày 2026-12-19
 
 ---
 
@@ -64,7 +64,7 @@ Trạng thái: **GĐ 0–5 xong, GĐ 6 xong trừ APK thật (chờ GitHub Actio
 - [x] `packaging/android/buildozer.spec` (quyền mic/notify/internet, `<queries>` qua `extra_manifest_xml`, requirements chỉ gồm package có recipe p4a — **đã đối chiếu danh sách recipe thật của python-for-android**: requests/plyer/apscheduler là pure-python → pip tự cài) — test: configparser đọc được + **`Buildozer.check_configuration_tokens()` chạy thật → TOKENS_OK**
 - [x] `packaging/android/extra_manifest.xml`: `<queries>` cho `open_web`/`open_app` trên Android 11+ — test: parse XML, root = `queries`
 - [x] `.github/workflows/android.yml`: JDK 17 + cache `.buildozer` + copy spec về gốc + `buildozer android debug` + upload `bin/*.apk` — test: PyYAML parse + assert đủ bước
-- [ ] APK thật chỉ build được sau khi push lên GitHub (cần tài khoản người dùng) → giữ `[ ]` cho tới khi có artifact, ghi lý do
+- [x] APK thật chỉ build được sau khi push lên GitHub → **đã có**: run #6 trên Actions xanh, artifact `xiaozhi-apk` (2026-12-19)
 - [x] Ghi hướng dẫn build APK vào README — *README mục 3 (cả 3 cách: GitHub Actions / local WSL / lưu ý)*
 
 ## GĐ 8 — Git & APK thật (19/12/2026)
@@ -72,7 +72,7 @@ Trạng thái: **GĐ 0–5 xong, GĐ 6 xong trừ APK thật (chờ GitHub Actio
 - [x] `git init -b main` + commit lần đầu toàn dự án — test: `git status` sạch (CLEAN=True), `git log --oneline` có commit `5108406` (59 file, không file >2MB)
 - [x] Rà `.gitignore`: thêm `config.json` + `.pytest_cache/` — test: `git check-ignore -v` đúng 6/6 (`config.json`, `dist/`, `build/`, `*.db`, `*.log`, `.pytest_cache/`)
 - [x] Push lên GitHub — remote `origin` = `https://github.com/pdpduyphuong/Trolytrochuyennhacviec.git`; push lần 2 sau khi mở lại cửa sổ đăng nhập → `* [new branch] main -> main`, `PUSH_EXIT=0` (2026-12-19)
-- [ ] Chờ workflow "Android APK" trên Actions chạy xanh → tải artifact APK thật → giữ `[ ]` cho tới khi có file `.apk`
+- [x] Chờ workflow "Android APK" trên Actions chạy xanh → tải artifact APK thật → **run #6 `success` (04:39–04:56 UTC, 17 phút), artifact `xiaozhi-apk` 29.858.934 byte** — tải về `dist/xiaozhi-0.1.0-arm64-v8a-debug.apk` (29.957.697 byte) + kiểm tra thật: `zipfile.testzip()` OK, có `AndroidManifest.xml`/`classes.dex`/`resources.arsc`, `lib/arm64-v8a/` đủ (libpybundle 21 MB, libpython3.14, SDL2, openssl, sqlite)
 - [ ] Cài APK lên điện thoại/tablet thật, kiểm thử: mở app, chat mock, mic, nhắc việc — ghi kết quả tại đây
 
 ## GĐ 9 — Sửa lỗi CI build APK (19/12/2026)
@@ -83,8 +83,8 @@ Trạng thái: **GĐ 0–5 xong, GĐ 6 xong trừ APK thật (chờ GitHub Actio
 - [x] Lỗi thứ 3 (run #3): license OK, build đi tới **recipe libffi** rồi chết — `configure.ac:215: possibly undefined macro: LT_SYS_SYMBOL_USCORE` → docstring recipe libffi của p4a ghi rõ cần **`libltdl-dev`** (macro đó nằm trong đó) → thêm vào bước apt + test `test_workflow_cai_libltdl_cho_recipe_libffi`
 - [x] Lỗi thứ 4 (run #4, build 12 phút): đi tới bước cài pure-python rồi chết — `charset_normalizer-3.5.3-cp314-cp314-android_24_arm64_v8a.whl is not a supported wheel on this platform`. Nguyên nhân: p4a resolve với `--platform android` rồi ghi **URL wheel android** vào requirements.txt, nhưng lệnh pip cài cuối **thiếu `--platform`** → pip tính tag theo máy host. Sửa: `packaging/android/patch_p4a.py` (thêm đúng bộ cờ của bước resolve vào lệnh cài cuối) + clone p4a trước khi build trong workflow. **Đã test thật với pip 26.3.1** (đúng bản CI): không cờ → reproduces đúng lỗi, có cờ → cài thành công
 - [x] Lỗi thứ 5 (run #5): vá p4a **không ăn** vì vá nhầm chỗ — buildozer đặt p4a ở **`.buildozer` NGAY TRONG thư mục dự án** (`platform_dir = buildozer_dir/android/platform`), còn `~/.buildozer` chỉ chứa SDK/NDK → traceback vẫn ở dòng 927 cũ. Sửa: `patch_p4a.py` dò ứng viên theo thứ tự **cwd trước, home sau** (`candidate_dirs()`), workflow clone vào `$PWD/.buildozer/...` + test `test_find_p4a_build_py_tim_theo_cwd_truoc` và test chặn `$HOME/.buildozer` trong workflow → **132 passed, 1 skipped**
-- [ ] Push → chạy lại Actions → theo dõi tới khi có APK thật (nếu lỗi tiếp ở bước sau thì vá tiếp, ghi lỗi tại đây)
-- [ ] APK thật: giữ `[ ]` cho tới khi có file trong artifact
+- [x] Push → chạy lại Actions → theo dõi: **run #6 `success`** — Build APK + Upload APK đều xanh (job 04:39:02 → 04:56:18 UTC, 17 phút 16 giây); cả 5 lỗi GĐ 9 đã vá hết, không còn lỗi nào ở bước sau
+- [x] APK thật: **`dist/xiaozhi-0.1.0-arm64-v8a-debug.apk`** — 29.957.697 byte (28,6 MB), tải từ artifact `xiaozhi-apk` của run #6, đã kiểm tra cấu trúc zip/APK hợp lệ (xem GĐ 8)
 
 ## GĐ 7 — Hoàn thiện
 - [x] `README.md`: hướng dẫn cài, lấy API key Gemini, chạy dev, build exe/APK, cấu hình offline, giới hạn đã biết
