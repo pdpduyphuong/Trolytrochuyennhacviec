@@ -40,8 +40,13 @@ def build_client(
     """Tạo client từ dict cấu hình trong config.providers[name]."""
     if name == "mock":
         return MockLLMClient()
-    if name not in cfg and name != "mock":
+    # cfg là dict CỦA provider (base_url/api_key/model...) — không kiểm tra
+    # `name in cfg` (sai: tên provider không bao giờ là khoá của dict con →
+    # mọi provider thật từng bị từ chối). Chỉ báo lỗi khi cfg rỗng/thiếu URL.
+    if not isinstance(cfg, dict) or not cfg:
         raise LLMError(f"Chưa có cấu hình cho nhà cung cấp: {name}")
+    if not str(cfg.get("base_url", "")).strip():
+        raise LLMError(f"Chưa có base_url cho nhà cung cấp: {name}")
     client: BaseLLMClient = OpenAICompatClient(
         name=name,
         base_url=str(cfg.get("base_url", "")),

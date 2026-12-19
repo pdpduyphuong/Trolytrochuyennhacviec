@@ -2,7 +2,7 @@
 
 > Quy tắc: đọc file này trước khi làm việc. Khi nhận yêu cầu mới → thêm checklist `- [ ]` tại đây. Làm xong + kiểm thử xong một bước → đổi thành `[x]` ngay. Không đánh dấu `[x]` nếu chưa kiểm thử thật. Bị chặn → giữ `[ ]` và ghi lý do ngay bên dưới.
 
-Trạng thái: **GĐ 0–9 xong (trừ bước cài APK lên máy thật của người dùng) — APK thật đã build thành công trên Actions, 132/133 test xanh** — ngày 2026-12-19
+Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thật) — 146/147 test xanh; Gemini là provider mặc định, đã chat thật + gọi tool thành công** — ngày 2026-12-19
 
 ---
 
@@ -93,7 +93,24 @@ Trạng thái: **GĐ 0–9 xong (trừ bước cài APK lên máy thật của n
 - [x] Chạy `python -m pytest` toàn bộ xanh — **135 passed, 1 skipped (2026-12-19)**
 - [x] Build lại exe Windows bằng `packaging/windows/` + chạy thật entry → hết hộp thoại lỗi — `Xiaozhi.exe --version` exit 0, `--check --provider mock` exit 0, **chạy không tham số → GUI Kivy mở được, sống >12 giây, không còn `UnboundLocalError`**
 - [x] Push → Actions build APK mới → tải artifact (bản vá) — push `6da4ba5` → **run #7 `success`** (job 05:46:03 → 06:02:17 UTC, 16 phút 14 giây, Build APK + Upload APK đều xanh); APK mới **29.957.425 byte** (sha256 `fd002fae5752e1ec`), ghi đè `dist/xiaozhi-0.1.0-arm64-v8a-debug.apk`, kiểm tra zip/APK hợp lệ (`AndroidManifest.xml`, `classes.dex`, 13 file `lib/arm64-v8a/`) — **2026-12-19**
-- [ ] Cài APK lên máy thật → xác nhận app mở được, không còn loading rồi tắt — **chờ user xác nhận**
+- [x] Cài APK lên máy thật → xác nhận app mở được, không còn loading rồi tắt — **user báo "đã chạy" (19/12)**
+- [ ] Test đầy đủ trên máy thật: chat mock, mic, nhắc việc — ghi kết quả tại đây (chưa xác nhận hết)
+
+## GĐ 11 — Cấu hình mặc định Gemini cho người dùng (19/12/2026)
+> Yêu cầu user: cấu hình Gemini làm mặc định + dán API key Google của họ.
+> Nguyên tắc (AGENTS.md): key KHÔNG commit — chỉ ghi vào file config người dùng (`%APPDATA%\Xiaozhi\config.json`, đã nằm trong `.gitignore`) hoặc biến môi trường.
+- [x] Kiểm tra key Gemini người dùng thật (không in key ra log/output) → **phát hiện bug mới:** `--check --provider gemini` trả `Chưa có cấu hình cho nhà cung cấp: gemini` (exit 1) dù config mặc định có gemini
+- [x] **Sửa bug `llm/presets.py:43`:** `if name not in cfg` kiểm tra tên provider trong dict *của chính provider đó* (`base_url/api_key/model`) → luôn đúng "không có" → mọi provider thật bị `LLMError`, chỉ `mock` chạy được (bug từ commit đầu, chưa có test nào gọi `build_client` với provider thật) — sửa guard theo nghĩa đúng (cfg rỗng / thiếu `base_url` thì báo lỗi) + 6 test trong `tests/test_llm_presets.py` (build được mọi provider mặc định, mock vẫn chạy, `router.client("gemini")` không ném)
+- [x] Chạy lại `--check --provider gemini` với key thật → **`[OK ] gemini: OK`, exit 0** — key hợp lệ (không cần đổi key mới)
+- [x] `--check` **`OK`** — key người dùng hợp lệ; nhưng chat thật lỗi **HTTP 404: `gemini-2.5-flash` no longer available to new users** → thử thật 3 ứng viên: `gemini-3.5-flash` **OK**, `gemini-flash-latest` 503, `gemini-3.5-flash-lite` OK
+- [x] Đổi default model Gemini — thử tiếp `gemini-3.5-flash` **treo >40s liên tục** (curl/PowerShell/Python đều treo, reproduce nhiều lần) → chọn **`gemini-3.5-flash-lite`** (Google khuyến nghị trong thông báo lỗi; đo 0.8s) — `config.py` + test; đã ghi đè vào config người dùng
+- [x] CLI trả exit code ≠ 0 khi chat lỗi — `cmd_cli` giờ trả 1 khi `result.error` + test `test_cli_loi_tra_exit_code_khac_0` (gemini không key trong config tạm → exit 1); kèm làm hermetic `run_cli` (loại key khỏi env test)
+- [x] **Vòng tool với Gemini lỗi 400 `thought_signature`:** Gemini 3.5 trả `extra_content.google.thought_signature` (ở message và từng tool_call) nhưng `openai_compat.parse` làm mất → `assistant` reconstruct tin nhắn assistant không kèm signature → API từ chối ("Function call is missing a thought_signature"). Sửa: `ToolCall`/`ChatReply` giữ `extra_content` + `assistant` ghép lại khi gửi — **4 test** (parse message/tool_call/ko-co-extra, fake-router capture messages) + **chat thật Gemini gọi tool exit 0** (get_date+get_time, open_url)
+- [x] Ghi key vào `%APPDATA%\Xiaozhi\config.json`: `providers.gemini.api_key` (53 ký tự, ghi bằng chính `AppConfig.save()`); xác nhận `online_provider=gemini`, `mode=auto`, `model=gemini-3.5-flash-lite` — `git status` chỉ có file dự kiến, **key không nằm trong repo**
+- [x] Test tự động: mặc định `online_provider == "gemini"` (`test_load_defaults_when_no_file` + `test_router_client_gemini_tao_duoc_client`); `api_key_for` đọc đúng từ file config tạm/env (`test_api_key_env_override`) — key giả trong test, không hardcode key thật
+- [x] Chạy `python -m pytest` toàn bộ xanh — **146 passed, 1 skipped (2026-12-19)**
+- [x] Chat thật qua Gemini (không env var, đọc config người dùng): `--check` OK; `"xin chào"` → `(gemini) Tôi là Xiaozhi...` exit 0; **vòng tool thật**: get_date+get_time + open_url → trả lời đúng, exit 0
+- [ ] Android: hướng dẫn user dán key ở màn hình Cài đặt (config trên máy nằm trong app private dir, không ghi từ PC được)
 
 ## GĐ 7 — Hoàn thiện
 - [x] `README.md`: hướng dẫn cài, lấy API key Gemini, chạy dev, build exe/APK, cấu hình offline, giới hạn đã biết

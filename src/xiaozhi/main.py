@@ -81,21 +81,23 @@ def cmd_cli(config, router, registry, conn, texts: list[str]) -> int:
 
     assistant = Assistant(config, router, registry, conn)
 
-    def handle(user_text: str) -> None:
+    def handle(user_text: str) -> bool:
+        """Trả True nếu chat thành công (dùng cho exit code)."""
         result = assistant.ask(user_text)
         for ev in result.tool_events:
             print(f"  [công cụ] {ev.name}({ev.arguments}) -> {ev.result[:100]}")
         if result.error:
             print(f"[Lỗi] {result.error}", file=sys.stderr)
-            return
+            return False
         if result.provider:
             print(f"  ({result.provider}) {result.text}")
         else:
             print(result.text)
+        return True
 
     if texts:
-        handle(" ".join(texts))
-        return 0
+        # exit code ≠ 0 khi chat lỗi (key sai, mất mạng...) để script/CI phát hiện
+        return 0 if handle(" ".join(texts)) else 1
 
     print("Xiaozhi CLI — gõ 'thoát' để thoát.")
     while True:

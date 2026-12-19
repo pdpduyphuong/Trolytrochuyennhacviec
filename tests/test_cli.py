@@ -14,6 +14,10 @@ def run_cli(args, tmp_path):
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT / "src")
     env["XIAOZHI_DATA_DIR"] = str(tmp_path)  # cách ly config của người dùng thật
+    # cách ly key thật trên máy dev/CI — test không được phụ thuộc env ngoài
+    for key in list(env):
+        if key.startswith("XIAOZHI_API_KEY") or key in ("GEMINI_API_KEY", "OPENAI_API_KEY"):
+            env.pop(key)
     return subprocess.run(
         [sys.executable, "-m", "xiaozhi", *args],
         capture_output=True,
@@ -60,6 +64,15 @@ def test_tools_list(tmp_path):
 def test_history_db_created_after_cli(tmp_path):
     run_cli(["--cli", "--provider", "mock", "xin chào"], tmp_path)
     assert (tmp_path / "history.db").exists()
+
+
+def test_cli_loi_tra_exit_code_khac_0(tmp_path):
+    """Chat lỗi (gemini không có key trong config tạm → bỏ qua hết → LLMError)
+    phải exit ≠ 0 — bug cũ: cmd_cli luôn return 0 dù lỗi.
+    """
+    proc = run_cli(["--cli", "--provider", "gemini", "xin chào"], tmp_path)
+    assert proc.returncode == 1, (proc.returncode, proc.stdout, proc.stderr)
+    assert "[Lỗi]" in proc.stderr
 
 
 # ------------------------------------------------- mở app không tham số (GĐ 10)

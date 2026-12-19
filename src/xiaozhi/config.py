@@ -28,7 +28,9 @@ DEFAULT_PROVIDERS: dict[str, dict[str, Any]] = {
     "gemini": {
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
         "api_key": "",
-        "model": "gemini-2.5-flash",
+        # Google chặn gemini-2.5-flash cho user mới (404 thật); gemini-3.5-flash
+        # treo >40s khi thử (19/12) → lite ổn định (0.8s) và được Google khuyến nghị
+        "model": "gemini-3.5-flash-lite",
         "supports_tools": True,
     },
     "groq": {

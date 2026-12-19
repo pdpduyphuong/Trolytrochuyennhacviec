@@ -93,30 +93,38 @@ class Assistant:
                                        tool_events=events, error=str(exc))
 
             if not reply.tool_calls:
-                self.messages.append({"role": "assistant", "content": reply.text})
+                msg: Message = {"role": "assistant", "content": reply.text}
+                if reply.extra_content:  # Gemini thought_signature — giữ khi gửi lại
+                    msg["extra_content"] = reply.extra_content
+                self.messages.append(msg)
                 if self.conn is not None:
                     db.save_message(self.conn, "assistant", reply.text)
                 return AssistantResult(text=reply.text,
                                        provider=self.router.active_name, tool_events=events)
 
             # Ghi lại tin nhắn assistant kèm tool_calls theo định dạng OpenAI
-            self.messages.append(
-                {
-                    "role": "assistant",
-                    "content": reply.text or "",
-                    "tool_calls": [
-                        {
-                            "id": c.id or f"call_{i}",
-                            "type": "function",
-                            "function": {
-                                "name": c.name,
-                                "arguments": _dumps(c.arguments),
-                            },
-                        }
-                        for i, c in enumerate(reply.tool_calls)
-                    ],
+            # (kèm extra_content/thought_signature nếu provider gửi — Gemini 400 nếu thiếu)
+            tool_calls_out: list[Message] = []
+            for i, c in enumerate(reply.tool_calls):
+                entry: Message = {
+                    "id": c.id or f"call_{i}",
+                    "type": "function",
+                    "function": {
+                        "name": c.name,
+                        "arguments": _dumps(c.arguments),
+                    },
                 }
-            )
+                if c.extra_content:
+                    entry["extra_content"] = c.extra_content
+                tool_calls_out.append(entry)
+            assistant_msg: Message = {
+                "role": "assistant",
+                "content": reply.text or "",
+                "tool_calls": tool_calls_out,
+            }
+            if reply.extra_content:
+                assistant_msg["extra_content"] = reply.extra_content
+            self.messages.append(assistant_msg)
             for i, call in enumerate(reply.tool_calls):
                 event = self._run_tool(call)
                 events.append(event)

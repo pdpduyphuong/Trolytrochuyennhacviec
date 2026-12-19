@@ -124,3 +124,50 @@ def test_max_rounds_stops_infinite_tool_loop(env):
     result = asst.ask("mở mãi đi")
     assert "quá nhiều lần" in result.text
     assert len(result.tool_events) == 2  # = max_tool_rounds
+
+
+def test_assistant_giu_thought_signature_khi_gui_lai(env):
+    """Regression Gemini: thought_signature trong extra_content của tool_call/message
+    phải được ghép lại vào tin nhắn assistant khi gửi vòng kế tiếp (thiếu = HTTP 400)."""
+    from xiaozhi.llm.base import ToolCall
+
+    class GeminiLikeClient(BaseLLMClient):
+        name = "gemini-like"
+
+        def __init__(self):
+            self.seen: list[list[dict]] = []
+
+        def chat(self, messages, tools=None):
+            self.seen.append([dict(m) for m in messages])
+            if len(self.seen) == 1:
+                return ChatReply(
+                    tool_calls=[
+                        ToolCall(
+                            id="c1",
+                            name="open_url",
+                            arguments={"url": "https://a.com"},
+                            extra_content={"google": {"thought_signature": "SIG_CALL"}},
+                        )
+                    ]
+                )
+            return ChatReply(text="xong rồi", extra_content={"google": {"thought_signature": "SIG_MSG"}})
+
+        def ping(self):
+            return True, "OK"
+
+    config, conn = env
+    client = GeminiLikeClient()
+    asst = make_assistant(config, conn, FakeRegistry(), lambda name: client)
+
+    result = asst.ask("mở a.com giúp mình")
+    assert result.error == ""
+
+    # vòng 2: tin nhắn assistant chứa tool_calls phải còn nguyên signature
+    round2 = client.seen[1]
+    assistant_msg = [m for m in round2 if m.get("role") == "assistant" and m.get("tool_calls")][0]
+    assert assistant_msg["tool_calls"][0]["extra_content"] == {
+        "google": {"thought_signature": "SIG_CALL"}
+    }
+    # câu trả lời cuối (message-level) cũng phải còn trong lịch sử phiên
+    assert asst.messages[-1]["content"] == "xong rồi"
+    assert asst.messages[-1]["extra_content"] == {"google": {"thought_signature": "SIG_MSG"}}

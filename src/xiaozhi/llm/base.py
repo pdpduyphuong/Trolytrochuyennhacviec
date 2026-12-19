@@ -50,12 +50,16 @@ class ToolCall:
     id: str
     name: str
     arguments: dict[str, Any]
+    # Dữ liệu provider gửi thêm cần giữ nguyên khi gửi lại (Gemini: thought_signature
+    # trong extra_content.google — thiếu là API 400 ở vòng tool kế tiếp)
+    extra_content: dict[str, Any] | None = None
 
 
 @dataclass
 class ChatReply:
     text: str = ""
     tool_calls: list[ToolCall] = field(default_factory=list)
+    extra_content: dict[str, Any] | None = None  # extra_content cấp message (Gemini)
 
 
 # -- Interface ---------------------------------------------------------------

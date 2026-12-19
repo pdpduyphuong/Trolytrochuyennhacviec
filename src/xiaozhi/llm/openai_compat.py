@@ -111,9 +111,19 @@ class OpenAICompatClient(BaseLLMClient):
             except ValueError:
                 args = {"_raw": args_raw}
             calls.append(
-                ToolCall(id=raw.get("id", ""), name=fn.get("name", ""), arguments=args)
+                ToolCall(
+                    id=raw.get("id", ""),
+                    name=fn.get("name", ""),
+                    arguments=args,
+                    # Gemini gắn thought_signature vào extra_content của tool_call
+                    extra_content=raw.get("extra_content") or None,
+                )
             )
-        return ChatReply(text=str(text), tool_calls=calls)
+        return ChatReply(
+            text=str(text),
+            tool_calls=calls,
+            extra_content=message.get("extra_content") or None,
+        )
 
     def ping(self) -> tuple[bool, str]:
         try:

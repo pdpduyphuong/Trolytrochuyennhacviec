@@ -90,6 +90,59 @@ def test_chat_parses_tool_calls():
     assert reply.tool_calls[0].arguments == {"url": "https://a.com"}
 
 
+def test_chat_giu_extra_content_thought_signature():
+    """Gemini 3.5 gửi thought_signature trong extra_content (message + tool_call)
+    — phải giữ nguyên để gửi lại, nếu không API 400 ở vòng tool kế tiếp."""
+    payload = {
+        "choices": [
+            {
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "extra_content": {"google": {"thought_signature": "SIG_MSG"}},
+                    "tool_calls": [
+                        {
+                            "id": "c1",
+                            "function": {"name": "get_date", "arguments": "{}"},
+                            "extra_content": {"google": {"thought_signature": "SIG_CALL"}},
+                        }
+                    ],
+                }
+            }
+        ]
+    }
+    client = make_client(FakeSession(post_response=FakeResponse(payload=payload)))
+    reply = client.chat([{"role": "user", "content": "hôm nay ngày mấy?"}])
+    assert reply.extra_content == {"google": {"thought_signature": "SIG_MSG"}}
+    assert reply.tool_calls[0].extra_content == {"google": {"thought_signature": "SIG_CALL"}}
+
+
+def test_chat_tin_nhan_thuong_cung_giu_extra_content():
+    payload = {
+        "choices": [
+            {
+                "message": {
+                    "role": "assistant",
+                    "content": "Xin chào!",
+                    "extra_content": {"google": {"thought_signature": "SIG"}},
+                }
+            }
+        ]
+    }
+    client = make_client(FakeSession(post_response=FakeResponse(payload=payload)))
+    reply = client.chat([{"role": "user", "content": "hi"}])
+    assert reply.text == "Xin chào!"
+    assert reply.extra_content == {"google": {"thought_signature": "SIG"}}
+
+
+def test_chat_khong_co_extra_content_van_binh_thuong():
+    payload = {"choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+    client = make_client(FakeSession(post_response=FakeResponse(payload=payload)))
+    reply = client.chat([{"role": "user", "content": "hi"}])
+    assert reply.extra_content is None
+    assert reply.tool_calls == []
+
+
 def test_chat_sends_tools_when_supported():
     payload = {"choices": [{"message": {"content": "ok"}}]}
     session = FakeSession(post_response=FakeResponse(payload=payload))
