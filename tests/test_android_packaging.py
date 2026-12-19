@@ -301,3 +301,25 @@ def test_workflow_cai_libltdl_cho_recipe_libffi():
     # các phụ thuộc autoreconf mà recipe libffi yêu cầu
     for pkg in ("autoconf", "automake", "libtool"):
         assert pkg in apt_run, f"thiếu {pkg}"
+
+
+def test_workflow_clone_p4a_va_patch_truoc_khi_build():
+    """GĐ 9 run #4: p4a phải được clone + vá TRƯỚC khi buildozer chạy
+    (buildozer tự clone p4a trong lúc build → không kịp vá)."""
+    import yaml
+
+    data = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    steps = data["jobs"]["build-apk"]["steps"]
+    runs = [str(s.get("run", "")) for s in steps]
+
+    p4a_idx = next((i for i, r in enumerate(runs) if "patch_p4a.py" in r), None)
+    assert p4a_idx is not None, "workflow chưa chạy packaging/android/patch_p4a.py"
+    # phải clone đúng nơi buildozer tìm p4a (URL/branch khớp để buildozer không xóa)
+    p4a_run = runs[p4a_idx]
+    assert "python-for-android" in p4a_run
+    assert "-b master" in p4a_run
+    assert "$HOME/.buildozer/android/platform/python-for-android" in p4a_run
+
+    build_idx = next((i for i, r in enumerate(runs) if "android debug" in r), None)
+    assert build_idx is not None, "thiếu bước build APK"
+    assert p4a_idx < build_idx, "patch p4a phải chạy trước khi build"
