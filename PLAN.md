@@ -86,6 +86,15 @@ Trạng thái: **GĐ 0–9 xong (trừ bước cài APK lên máy thật của n
 - [x] Push → chạy lại Actions → theo dõi: **run #6 `success`** — Build APK + Upload APK đều xanh (job 04:39:02 → 04:56:18 UTC, 17 phút 16 giây); cả 5 lỗi GĐ 9 đã vá hết, không còn lỗi nào ở bước sau
 - [x] APK thật: **`dist/xiaozhi-0.1.0-arm64-v8a-debug.apk`** — 29.957.697 byte (28,6 MB), tải từ artifact `xiaozhi-apk` của run #6, đã kiểm tra cấu trúc zip/APK hợp lệ (xem GĐ 8)
 
+## GĐ 10 — Sửa crash khi mở app KHÔNG có tham số (Windows + Android) (19/12/2026)
+> Triệu chứng user báo: Android cài xong → hiện loading vài giây rồi tắt; Windows chạy exe → hộp thoại `entry.py:18 → xiaozhi\main.py:155 UnboundLocalError: cannot access local variable 'router'`.
+> Nguyên nhân (đã đọc code): `main()` chỉ tạo `router` khi có `--check/--tools/--cli/--gui/text`; chạy không tham số (đúng như entry Windows và `src/main.py` trên Android) nhảy thẳng `return launch_gui(config, router)` → `router` chưa tồn tại.
+- [x] `src/xiaozhi/main.py`: nhánh không tham số cũng tạo `router` rồi mở GUI — test: `main([])` + `launch_gui` giả (monkeypatch) → trả về đúng, `router` là `LLMRouter`; cờ `--gui` vẫn chạy; các nhánh `--check/--tools/--cli` giữ nguyên → thêm 3 test trong `tests/test_cli.py` (patch luôn `setup_logging` để không làm nhiễu test logging idempotent)
+- [x] Chạy `python -m pytest` toàn bộ xanh — **135 passed, 1 skipped (2026-12-19)**
+- [x] Build lại exe Windows bằng `packaging/windows/` + chạy thật entry → hết hộp thoại lỗi — `Xiaozhi.exe --version` exit 0, `--check --provider mock` exit 0, **chạy không tham số → GUI Kivy mở được, sống >12 giây, không còn `UnboundLocalError`**
+- [ ] Push → Actions build APK mới → tải artifact (bản vá)
+- [ ] Cài APK lên máy thật → xác nhận app mở được, không còn loading rồi tắt — **chờ user xác nhận**
+
 ## GĐ 7 — Hoàn thiện
 - [x] `README.md`: hướng dẫn cài, lấy API key Gemini, chạy dev, build exe/APK, cấu hình offline, giới hạn đã biết
 - [x] Chạy toàn bộ `python -m pytest` lần cuối + thử `python -m xiaozhi --cli --provider mock "mở google.com"` có gọi tool — **115 passed, 1 skipped; CLI gọi `open_url` thật, exit 0 (2026-12-18)**

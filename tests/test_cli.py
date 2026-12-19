@@ -60,3 +60,60 @@ def test_tools_list(tmp_path):
 def test_history_db_created_after_cli(tmp_path):
     run_cli(["--cli", "--provider", "mock", "xin chào"], tmp_path)
     assert (tmp_path / "history.db").exists()
+
+
+# ------------------------------------------------- mở app không tham số (GĐ 10)
+def test_main_khong_tham_so_van_mo_gui(tmp_path, monkeypatch):
+    """Chạy `main()` KHÔNG có đối số (đúng như entry Windows và Android)
+    phải tạo router rồi mở GUI — bug cũ: `router` chưa tồn tại ở dòng cuối
+    → UnboundLocalError → exe báo hộp thoại, APK chết sau màn hình loading.
+    """
+    import xiaozhi.main as xz_main
+    from xiaozhi.llm.router import LLMRouter
+
+    monkeypatch.setenv("XIAOZHI_DATA_DIR", str(tmp_path))
+    # không đụng logging thật (idempotent theo process → làm nhiễu test logging)
+    monkeypatch.setattr(xz_main, "setup_logging", lambda *a, **k: tmp_path)
+    seen = {}
+
+    def fake_gui(config, router):
+        seen["router"] = router
+        return 42
+
+    monkeypatch.setattr(xz_main, "launch_gui", fake_gui)
+
+    rc = xz_main.main([])  # trước đây ném UnboundLocalError
+    assert rc == 42
+    assert isinstance(seen["router"], LLMRouter)
+
+
+def test_main_cot_gui_van_mo_duoc_gui(tmp_path, monkeypatch):
+    import xiaozhi.main as xz_main
+    from xiaozhi.llm.router import LLMRouter
+
+    monkeypatch.setenv("XIAOZHI_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(xz_main, "setup_logging", lambda *a, **k: tmp_path)
+    seen = {}
+
+    def fake_gui(config, router):
+        seen["r"] = router
+        return 7
+
+    monkeypatch.setattr(xz_main, "launch_gui", fake_gui)
+    assert xz_main.main(["--gui"]) == 7
+    assert isinstance(seen["r"], LLMRouter)
+
+
+def test_main_check_va_tools_khong_bi_anh_huong(tmp_path, monkeypatch):
+    """Các nhánh có tham số phải chạy đúng như cũ (không mở GUI)."""
+    import xiaozhi.main as xz_main
+
+    monkeypatch.setenv("XIAOZHI_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(xz_main, "setup_logging", lambda *a, **k: tmp_path)
+    called = []
+    monkeypatch.setattr(
+        xz_main, "launch_gui", lambda *a: called.append(a) or 0
+    )
+    assert xz_main.main(["--check", "--provider", "mock"]) == 0
+    assert xz_main.main(["--tools"]) == 0
+    assert called == [], "check/tools không được mở GUI"

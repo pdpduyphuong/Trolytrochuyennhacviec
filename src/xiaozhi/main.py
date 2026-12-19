@@ -129,29 +129,29 @@ def main(argv: list[str] | None = None) -> int:
     config = _load_config(args)
 
     # Lười tạo router/registry để lệnh --version/--help không cần import nặng
-    if args.check or args.tools or args.cli or args.gui or args.text:
-        from xiaozhi.llm.router import LLMRouter
+    # (--version/--help đã thoát từ parse_args → tới đây là cần chạy app).
+    # CHÚ Ý: phải tạo router cho CẢ nhánh không có tham số — trước đây router
+    # chỉ tạo trong nhánh có tham số nên `launch_gui(config, router)` ở cuối
+    # ném UnboundLocalError → exe Windows báo lỗi, APK Android chết sau
+    # màn hình loading (PLAN.md GĐ 10).
+    from xiaozhi.llm.router import LLMRouter
 
-        router = LLMRouter(config)
-        registry = None
-        conn = None
-        if args.tools or args.cli or args.text:
-            from xiaozhi.storage import db
+    router = LLMRouter(config)
+    registry = None
+    conn = None
+    if args.tools or args.cli or args.text:
+        from xiaozhi.storage import db
 
-            conn = db.connect(config.path.parent / "history.db")
-            registry = _make_registry(config, conn)
+        conn = db.connect(config.path.parent / "history.db")
+        registry = _make_registry(config, conn)
 
-        if args.check:
-            return cmd_check(config, router)
-        if args.tools:
-            return cmd_tools(registry)
-        if args.gui and not args.cli:
-            return launch_gui(config, router)
-        if args.cli or args.text:
-            return cmd_cli(config, router, registry, conn, args.text)
-        return launch_gui(config, router)
-
-    # Không có tham số nào: ưu tiên GUI
+    if args.check:
+        return cmd_check(config, router)
+    if args.tools:
+        return cmd_tools(registry)
+    if args.cli or args.text:
+        return cmd_cli(config, router, registry, conn, args.text)
+    # --gui hoặc chạy không tham số: mở giao diện đồ hoạ
     return launch_gui(config, router)
 
 
