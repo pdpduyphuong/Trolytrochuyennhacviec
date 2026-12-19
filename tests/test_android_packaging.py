@@ -238,3 +238,44 @@ def test_workflow_yaml_valid():
     # runner phải có JDK (gradle/AGP cần Java 17+)
     java_steps = [s for s in steps if "setup-java" in str(s.get("uses", ""))]
     assert java_steps, "thiếu setup-java"
+
+
+def test_workflow_chay_patch_buildozer_sau_khi_cai_buildozer():
+    """GĐ 9: vá buildozer TRƯỚC khi build, SAU khi pip install buildozer."""
+    import yaml
+
+    data = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    steps = data["jobs"]["build-apk"]["steps"]
+    names_runs = [
+        (str(s.get("name", "")), str(s.get("run", ""))) for s in steps
+    ]
+
+    patch_idx = next(
+        (i for i, (_, r) in enumerate(names_runs) if "patch_buildozer.py" in r),
+        None,
+    )
+    assert patch_idx is not None, "workflow chưa chạy packaging/android/patch_buildozer.py"
+
+    install_idx = next(
+        (i for i, (_, r) in enumerate(names_runs) if "pip install buildozer" in r),
+        None,
+    )
+    build_idx = next(
+        (i for i, (_, r) in enumerate(names_runs) if "android debug" in r),
+        None,
+    )
+    assert install_idx is not None, "thiếu bước cài buildozer"
+    assert build_idx is not None, "thiếu bước build APK"
+    assert install_idx < patch_idx < build_idx, (
+        "patch phải chạy sau khi cài buildozer và trước khi build "
+        f"(install={install_idx}, patch={patch_idx}, build={build_idx})"
+    )
+
+
+def test_patch_script_nam_trong_repo():
+    """Script vá phải tồn tại trong repo để CI chạy được."""
+    patch = ROOT / "packaging" / "android" / "patch_buildozer.py"
+    assert patch.is_file()
+    src = patch.read_text(encoding="utf-8")
+    assert "is_prerelease" in src
+    assert "build_tools_versions.append(parse(version))" in src

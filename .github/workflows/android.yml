@@ -52,7 +52,12 @@ jobs:
             buildozer-${{ runner.os }}-
 
       - name: Cài buildozer
-        run: pip install --upgrade buildozer
+        run: python -m pip install buildozer==1.6.0
+
+      # buildozer 1.6.0 tự chọn build-tools bản RC rồi gọi sdkmanager sai tên
+      # (xem PLAN.md GĐ 9) → vá để chỉ lấy bản final như 37.0.0
+      - name: Vá buildozer (chỉ lấy build-tools bản final)
+        run: python packaging/android/patch_buildozer.py
 
       - name: Build APK (debug)
         run: |

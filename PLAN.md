@@ -75,6 +75,13 @@ Trạng thái: **GĐ 0–5 xong, GĐ 6 xong trừ APK thật (chờ GitHub Actio
 - [ ] Chờ workflow "Android APK" trên Actions chạy xanh → tải artifact APK thật → giữ `[ ]` cho tới khi có file `.apk`
 - [ ] Cài APK lên điện thoại/tablet thật, kiểm thử: mở app, chat mock, mic, nhắc việc — ghi kết quả tại đây
 
+## GĐ 9 — Sửa lỗi CI build APK (19/12/2026)
+- [x] Đọc log Actions thật (dùng credential Git Credential Manager, không cần đăng nhập web) — tìm ra nguyên nhân: **buildozer 1.6.0 tự chọn `build-tools;38.0.0-rc2` rồi stringify mất dấu `-` → `sdkmanager` báo "Failed to find package"** (bug upstream, 1.6.0 đã là bản mới nhất)
+- [x] `packaging/android/patch_buildozer.py`: vá `_android_list_build_tools_versions` — bỏ package pre-release, chỉ lấy bản final (vd. 37.0.0) — test: patch bản copy của file thật + idempotent + kiểm chứng `packaging.version` (rc2 là prerelease, `str(parse(37.0.0))` khớp tên package) → 6 test `tests/test_patch_buildozer.py` xanh; chú ý: **không import `buildozer.targets.android`** (bản Windows chủ động raise `NotImplementedError`) → dò đường dẫn qua `importlib.util.find_spec`; indent guard lấy từ dòng anchor, không hardcode
+- [x] Gọi patch trong `.github/workflows/android.yml` sau bước cài buildozer — test: YAML parse + có bước `patch_buildozer.py` + thứ tự install → patch → build (`tests/test_android_packaging.py`) → tổng suite **123 passed, 1 skipped**
+- [ ] Push → chạy lại Actions → theo dõi tới khi có APK thật (nếu lỗi tiếp ở bước sau thì vá tiếp, ghi lỗi tại đây)
+- [ ] APK thật: giữ `[ ]` cho tới khi có file trong artifact
+
 ## GĐ 7 — Hoàn thiện
 - [x] `README.md`: hướng dẫn cài, lấy API key Gemini, chạy dev, build exe/APK, cấu hình offline, giới hạn đã biết
 - [x] Chạy toàn bộ `python -m pytest` lần cuối + thử `python -m xiaozhi --cli --provider mock "mở google.com"` có gọi tool — **115 passed, 1 skipped; CLI gọi `open_url` thật, exit 0 (2026-12-18)**
