@@ -71,7 +71,7 @@ Trạng thái: **GĐ 0–5 xong, GĐ 6 xong trừ APK thật (chờ GitHub Actio
 - [x] Cấu hình git (identity local: `pdpdu <pdpdu@users.noreply.github.com>` — user đã chọn) — test: `git config user.name/user.email` có giá trị
 - [x] `git init -b main` + commit lần đầu toàn dự án — test: `git status` sạch (CLEAN=True), `git log --oneline` có commit `5108406` (59 file, không file >2MB)
 - [x] Rà `.gitignore`: thêm `config.json` + `.pytest_cache/` — test: `git check-ignore -v` đúng 6/6 (`config.json`, `dist/`, `build/`, `*.db`, `*.log`, `.pytest_cache/`)
-- [ ] Push lên GitHub — **đang chờ user tạo repo rồi gửi URL** (user chọn cách tự tạo trên github.com)
+- [x] Push lên GitHub — remote `origin` = `https://github.com/pdpduyphuong/Trolytrochuyennhacviec.git`; push lần 2 sau khi mở lại cửa sổ đăng nhập → `* [new branch] main -> main`, `PUSH_EXIT=0` (2026-12-19)
 - [ ] Chờ workflow "Android APK" trên Actions chạy xanh → tải artifact APK thật → giữ `[ ]` cho tới khi có file `.apk`
 - [ ] Cài APK lên điện thoại/tablet thật, kiểm thử: mở app, chat mock, mic, nhắc việc — ghi kết quả tại đây
 
