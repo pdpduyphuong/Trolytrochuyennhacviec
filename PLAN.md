@@ -92,7 +92,7 @@ Trạng thái: **GĐ 0–9 xong (trừ bước cài APK lên máy thật của n
 - [x] `src/xiaozhi/main.py`: nhánh không tham số cũng tạo `router` rồi mở GUI — test: `main([])` + `launch_gui` giả (monkeypatch) → trả về đúng, `router` là `LLMRouter`; cờ `--gui` vẫn chạy; các nhánh `--check/--tools/--cli` giữ nguyên → thêm 3 test trong `tests/test_cli.py` (patch luôn `setup_logging` để không làm nhiễu test logging idempotent)
 - [x] Chạy `python -m pytest` toàn bộ xanh — **135 passed, 1 skipped (2026-12-19)**
 - [x] Build lại exe Windows bằng `packaging/windows/` + chạy thật entry → hết hộp thoại lỗi — `Xiaozhi.exe --version` exit 0, `--check --provider mock` exit 0, **chạy không tham số → GUI Kivy mở được, sống >12 giây, không còn `UnboundLocalError`**
-- [ ] Push → Actions build APK mới → tải artifact (bản vá)
+- [x] Push → Actions build APK mới → tải artifact (bản vá) — push `6da4ba5` → **run #7 `success`** (job 05:46:03 → 06:02:17 UTC, 16 phút 14 giây, Build APK + Upload APK đều xanh); APK mới **29.957.425 byte** (sha256 `fd002fae5752e1ec`), ghi đè `dist/xiaozhi-0.1.0-arm64-v8a-debug.apk`, kiểm tra zip/APK hợp lệ (`AndroidManifest.xml`, `classes.dex`, 13 file `lib/arm64-v8a/`) — **2026-12-19**
 - [ ] Cài APK lên máy thật → xác nhận app mở được, không còn loading rồi tắt — **chờ user xác nhận**
 
 ## GĐ 7 — Hoàn thiện
