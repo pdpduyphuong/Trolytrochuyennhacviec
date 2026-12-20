@@ -18,6 +18,7 @@ from pathlib import Path
 log = logging.getLogger(__name__)
 
 DEFAULT_VOICE = "vi-VN-HoaiMyNeural"
+VOICE_FALLBACK = ["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural"]
 _AUDIO_READY = False
 
 # TTS hệ thống Android (singleton — khởi tạo chậm nên cache + chờ onInit)
@@ -143,13 +144,27 @@ def _get_android_tts():
     return _ANDROID_TTS
 
 
-def _speak_android_text(text: str, block: bool) -> None:
+def _speak_android_text(text: str, block: bool, voice: str = "") -> None:
     """Nói bằng TTS hệ thống Android (chạy thread phụ nếu block=True)."""
     tts = _get_android_tts()
     if tts is None:
         raise TTSError("Android: không khởi tạo được TTS hệ thống (thiếu jnius?)")
     # Engine khởi tạo bất đồng bộ — chờ tối đa 2s rồi vẫn nói (onInit có thể đã chạy)
     _ANDROID_READY.wait(timeout=2.0)
+    # Chon giong theo ten da luu trong cai dat (GD 15) - khong khop -> giu mac dinh
+    if voice:
+        try:
+            vs = tts.getVoices()
+            try:
+                it = vs.iterator()
+            except AttributeError:
+                it = vs  # fake/test tra ve list
+            for v in it:
+                if str(v.getName()) == voice:
+                    tts.setVoice(v)
+                    break
+        except Exception as exc:  # noqa: BLE001 — engine cu/khong co getVoices
+            log.debug("khong dat duoc giong %s: %s", voice, exc)
     # QUEUE_FLUSH = 0: bỏ chuỗi đang nói, nói câu mới
     try:
         tts.speak(text, 0, None, None)
@@ -174,7 +189,7 @@ def speak(text: str, voice: str = DEFAULT_VOICE, block: bool = True) -> Path | N
     Trả về file MP3 đã phát; trên Android (TTS hệ thống) trả về None.
     """
     if sys.platform == "android":
-        _speak_android_text(text, block)
+        _speak_android_text(text, block, voice=voice)
         return None
     audio = synthesize(text, voice=voice)
     play(audio, block=block)
@@ -189,3 +204,53 @@ def offline_available() -> bool:
         return True
     except ImportError:
         return False
+
+
+def list_voices() -> list[str]:
+    """Danh sach giong noi dung duoc (loc tieng Viet) — da nen tang (GD 15).
+
+    - PC: edge-tts `list_voices()` (can mang) — loi/offline -> VOICE_FALLBACK.
+    - Android: TTS he thong `getVoices()` loc locale vi — loi -> VOICE_FALLBACK.
+    """
+    if sys.platform == "android":
+        tts = _get_android_tts()
+        if tts is None:
+            return list(VOICE_FALLBACK)
+        try:
+            vs = tts.getVoices()
+            try:
+                it = vs.iterator()
+            except AttributeError:
+                it = vs  # fake/test tra ve list
+            names = set()
+            for v in it:
+                try:
+                    loc = str(v.getLocale().toString()).lower()
+                    if loc.startswith("vi"):
+                        names.add(str(v.getName()))
+                except Exception:  # noqa: BLE001 — bo qua voice le
+                    continue
+            if names:
+                return sorted(names)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("Android getVoices loi: %s", exc)
+        return list(VOICE_FALLBACK)
+
+    try:
+        import edge_tts
+
+        async def _fetch():
+            return await edge_tts.list_voices()
+
+        data = asyncio.run(_fetch())
+        names = set()
+        for v in data:
+            name = v.get("Name") or v.get("name")
+            loc = str(v.get("Locale") or v.get("locale") or "")
+            if name and loc.lower().startswith("vi"):
+                names.add(str(name))
+        if names:
+            return sorted(names)
+    except Exception as exc:  # noqa: BLE001
+        log.debug("edge-tts list_voices loi: %s", exc)
+    return list(VOICE_FALLBACK)

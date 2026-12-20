@@ -301,3 +301,133 @@ def test_record_android_khong_can_nested_class(monkeypatch, tmp_path):
     assert calls["src"] == 1  # AudioSource.MIC
     assert calls["fmt"] == 2  # OutputFormat.MPEG_4
     assert calls["enc"] == 3  # AudioEncoder.AAC
+
+
+# -- Chon giong noi (GD 15) ----------------------------------------------------
+class _Voice:
+    def __init__(self, name: str, loc: str):
+        self._n, self._l = name, loc
+
+    def getName(self):
+        return self._n
+
+    def getLocale(self):
+        class _L:
+            def __init__(self, s):
+                self._s = s
+
+            def toString(self):
+                return self._s
+
+        return _L(self._l)
+
+
+class _FakeTTS:
+    def __init__(self, voices=None):
+        self.voices = voices or []
+        self.spoke = []
+        self.voice_set = []
+
+    def getVoices(self):
+        return self.voices
+
+    def setVoice(self, v):
+        self.voice_set.append(v)
+
+    def speak(self, text, mode, params, junk):
+        self.spoke.append(text)
+
+    def isSpeaking(self):
+        return False
+
+
+def test_list_voices_pc_loc_tieng_viet(monkeypatch):
+    """edge-tts co vi + en -> chi tra ve giong vi."""
+    import sys
+    import types
+
+    fake = types.ModuleType("edge_tts")
+
+    async def list_voices():
+        return [
+            {"Name": "vi-VN-HoaiMyNeural", "Locale": "vi-VN"},
+            {"Name": "en-US-GuyNeural", "Locale": "en-US"},
+            {"Name": "vi-VN-NamMinhNeural", "Locale": "vi-VN"},
+        ]
+
+    fake.list_voices = list_voices
+    monkeypatch.setitem(sys.modules, "edge_tts", fake)
+    assert tts.list_voices() == ["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural"]
+
+
+def test_list_voices_pc_fallback_khi_loi(monkeypatch):
+    """edge-tts loi (het mang...) -> VOICE_FALLBACK, khong crash."""
+    import sys
+    import types
+
+    fake = types.ModuleType("edge_tts")
+
+    async def list_voices():
+        raise RuntimeError("het mang")
+
+    fake.list_voices = list_voices
+    monkeypatch.setitem(sys.modules, "edge_tts", fake)
+    assert tts.list_voices() == tts.VOICE_FALLBACK
+
+
+def test_list_voices_android_loc_vi(monkeypatch):
+    """Android: getVoices() loc theo locale vi, sap xep theo ten."""
+    import sys
+
+    monkeypatch.setattr(sys, "platform", "android")
+    voices = [
+        _Voice("vi-VN-Standard-A", "vi_VN"),
+        _Voice("en-US-Standard-A", "en_US"),
+        _Voice("vi-VN-Wavenet-B", "vi_VN"),
+    ]
+    monkeypatch.setattr(tts, "_get_android_tts", lambda: _FakeTTS(voices))
+    assert tts.list_voices() == ["vi-VN-Standard-A", "vi-VN-Wavenet-B"]
+
+
+def test_speak_android_ap_dung_giong_chon(monkeypatch):
+    """Ten giong khop -> setVoice duoc goi truoc khi noi."""
+    import threading as th
+
+    v = _Voice("vi-VN-Standard-A", "vi_VN")
+    fake = _FakeTTS([v])
+    monkeypatch.setattr(tts, "_get_android_tts", lambda: fake)
+    ev = th.Event()
+    ev.set()
+    monkeypatch.setattr(tts, "_ANDROID_READY", ev)
+    tts._speak_android_text("xin chao", False, voice="vi-VN-Standard-A")
+    assert fake.voice_set == [v]
+    assert fake.spoke == ["xin chao"]
+
+
+def test_speak_android_giong_khong_khop_van_noi(monkeypatch):
+    """Ten khong ton tai -> khong setVoice, van noi binh thuong."""
+    import threading as th
+
+    fake = _FakeTTS([_Voice("vi-VN-Standard-A", "vi_VN")])
+    monkeypatch.setattr(tts, "_get_android_tts", lambda: fake)
+    ev = th.Event()
+    ev.set()
+    monkeypatch.setattr(tts, "_ANDROID_READY", ev)
+    tts._speak_android_text("hi", False, voice="khong-co")
+    assert fake.voice_set == []
+    assert fake.spoke == ["hi"]
+
+
+def test_speak_truyen_voice_sang_android(monkeypatch):
+    """speak() phai truyen voice xuong _speak_android_text (truoc do bi bo qua)."""
+    import sys
+
+    monkeypatch.setattr(sys, "platform", "android")
+    seen = {}
+
+    def fake_speak(text, block, voice=""):
+        seen.update(text=text, voice=voice)
+
+    monkeypatch.setattr(tts, "_speak_android_text", fake_speak)
+    tts.speak("hi", voice="vi-VN-NamMinhNeural", block=False)
+    assert seen == {"text": "hi", "voice": "vi-VN-NamMinhNeural"}

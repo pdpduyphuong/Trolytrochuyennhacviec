@@ -158,6 +158,18 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 
 ---
 
+## GĐ 15 — Chọn giọng nói của AI (20/12/2026)
+> User test thành công tải model (SSL v2 OK) và yêu cầu mới: **chọn được giọng nói của AI**.
+> Hiện tại: PC = ô free-text → edge-tts (2 giọng vi); **Android bỏ qua tên giọng hoàn toàn**
+> (chỉ đặt Locale "vi" — không thể chọn nữ/nam hay giọng khác của TTS hệ thống).
+- [x] `tts.list_voices()` đa nền tảng: PC = `edge_tts.list_voices()` lọc locale `vi` (lỗi/offline → `VOICE_FALLBACK` 2 tên mặc định); Android = `TextToSpeech.getVoices()` lọc locale vi (lỗi → fallback) — test: fake edge_tts (vi+en → chỉ vi), lỗi → fallback; Android fake TTS — **xong**: PC+Android, test fake edge_tts/fake TTS
+- [x] Android nói theo giọng đã chọn: `_speak_android_text(text, block, voice)` → tra Voice theo tên qua `getVoices()` → `setVoice()` (không khớp → giữ Locale vi); `speak()` truyền `voice` xuống nhánh Android — test: khớp tên → setVoice đúng; không khớp → vẫn nói; speak truyền voice — **xong**: setVoice theo ten, truyen voice tu speak() (toan suite **209 passed**)
+- [ ] UI Cài đặt: đổi ô "Giọng nói (TTS)" TextInput → **Spinner** (id giữ `tts_voice_input` → load/save code không đổi) + `_start_voice_populate()` nạp list giọng bằng thread khi mở Cài đặt (giữ text đang lưu; lỗi → không crash) — test UI: `_apply_voice_values` set values; populate lỗi không ném; Spinner tồn tại
+- [ ] Cập nhật README (hàng "Giọng nói") + AGENTS.md (mục Giọng nói) cho khớp tính năng mới
+- [ ] `python -m pytest` toàn bộ xanh → commit + push → build APK (Actions)
+- [ ] User test: Android đổi giọng TTS hệ thống được, PC spinner có giọng vi — **chờ user**
+
+
 ## Ghi chú bị chặn / rủi ro
 - **GĐ 3 STT offline & Piper/faster-whisper trên PC:** chưa cài (trọng lượng lớn) — import có guard, cài thêm khi cần.
 - **GĐ 6 APK:** máy không có Java/WSL/Docker → build bắt buộc qua GitHub Actions; chờ tài khoản GitHub của người dùng.
