@@ -228,3 +228,61 @@ def test_dl_finished_loi_giu_nguyen_config(app, tmp_path):
     assert app.app_config.local_provider == before
     assert "404" in ids.dl_progress.text
     assert ids.dl_btn.text == "Tai"
+
+
+# -- Gõ tiếng Việt + chọn giọng (GD 15/16) --------------------------------------
+def test_o_nhap_tieng_viet_dung_input_type_text(app):
+    """TextInput tiếng Việt phải input_type 'text': default 'null' của Kivy 2.1+ khiến
+    Android chạy IME 'generate key events' -> khong compose (gõ telex a+f ra 'af')."""
+    root = app._root_layout
+    assert root.chat.ids.input.input_type == "text"
+    assert root.reminders.ids.rem_text.input_type == "text"
+
+
+def test_spinner_giong_noi_ton_tai(app):
+    """Ô 'Giọng nói (TTS)' phai la Spinner (khong con TextInput)."""
+    from kivy.uix.spinner import Spinner
+
+    ids = app._root_layout.settings.ids
+    assert isinstance(ids.tts_voice_input, Spinner)
+
+
+def test_apply_voice_values_giu_text_dang_luu(app):
+    """Text dang luu (nhap tay/truoc do khong fetch duoc) van nam trong values."""
+    ids = app._root_layout.settings.ids
+    ids.tts_voice_input.text = "cu-giong"
+    app._apply_voice_values(["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural"])
+    assert ids.tts_voice_input.text == "cu-giong"
+    vals = list(ids.tts_voice_input.values)
+    assert "cu-giong" in vals
+    assert "vi-VN-HoaiMyNeural" in vals
+
+
+def test_apply_voice_values_text_rong_chon_dau_tien(app):
+    ids = app._root_layout.settings.ids
+    ids.tts_voice_input.text = ""
+    app._apply_voice_values(["vi-A", "vi-B"])
+    assert list(ids.tts_voice_input.values) == ["vi-A", "vi-B"]
+    assert ids.tts_voice_input.text == "vi-A"
+
+
+def test_voice_load_loi_tra_ve_rong(monkeypatch):
+    """list_voices loi (het mang...) -> [], khong nem ra ngoai."""
+    from xiaozhi.voice import tts
+
+    def boom():
+        raise RuntimeError("het mang")
+
+    monkeypatch.setattr(tts, "list_voices", boom)
+    assert XiaozhiApp._voice_load() == []
+
+
+def test_start_voice_populate_khong_crash(app, monkeypatch):
+    """populate loi van khong nem ra ngoai (thread rieng, da try/except)."""
+    from xiaozhi.voice import tts
+
+    def boom():
+        raise RuntimeError("het mang")
+
+    monkeypatch.setattr(tts, "list_voices", boom)
+    app._start_voice_populate()

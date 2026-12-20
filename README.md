@@ -14,7 +14,7 @@ trang web, nhắc việc, giọng nói (nói vào — máy nói lại), chạy �
 | Trò chuyện | Giao diện chat (bong bóng), giữ lịch sử trong SQLite |
 | Mở web / mở app | `mở google.com`, `mở notepad` (Windows) / gọi app Android |
 | Nhắc việc | Nhắn + hẹn giờ (APScheduler), thông báo hệ thống |
-| Giọng nói | Mic push-to-talk → STT (Gemini/Groq Whisper) → trả lời → TTS (`edge-tts` giọng vi-VN) |
+| Giọng nói | Mic push-to-talk → STT (Gemini/Groq Whisper) → trả lời → TTS (`edge-tts` giọng vi-VN, **chọn được giọng** trong Cài đặt; Android = TTS hệ thống) |
 | Chế độ mạng | **Tự động** (mạng OK → Gemini, lỗi/tắt mạng → local) / **Chỉ online** / **Chỉ offline** |
 | Provider | Gemini (mặc định), Groq, OpenRouter, Ollama — cùng một lớp OpenAI-compatible |
 | Offline PC | Ollama tại `localhost:11434` |

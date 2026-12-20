@@ -108,6 +108,7 @@ KV = r"""
             TextInput:
                 id: input
                 hint_text: 'Nhập câu hỏi / yêu cầu... (vd: mở google.com, nhắc việc 10 phút nữa họp)'
+                input_type: 'text'
                 multiline: False
                 write_tab: False
                 on_text_validate: app.send_text()
@@ -223,9 +224,10 @@ KV = r"""
                 text: 'Giọng nói (TTS)'
                 halign: 'right'
                 text_size: self.size
-            TextInput:
+            Spinner:
                 id: tts_voice_input
-                multiline: False
+                text: ''
+                values: ()
             Label:
                 text: 'Đọc trả lời'
                 halign: 'right'
@@ -274,6 +276,7 @@ KV = r"""
             TextInput:
                 id: rem_text
                 hint_text: 'Việc cần nhắc...'
+                input_type: 'text'
                 multiline: False
             TextInput:
                 id: rem_min
@@ -354,6 +357,7 @@ class SettingsScreen(Screen):
         app = App.get_running_app()
         if app:
             app.load_settings_to_ui()
+            app._start_voice_populate()
 
 
 class RemindersScreen(Screen):
@@ -573,6 +577,43 @@ class XiaozhiApp(App):
         ids.stt_model_input.text = str(c.stt.get("model", ""))
         ids.tts_voice_input.text = str(c.tts.get("voice", ""))
         ids.tts_spin.text = "Bat" if c.tts.get("enabled") else "Tat"
+
+
+    # -- Chọn giọng nói (GD 15) ------------------------------------------------
+    @staticmethod
+    def _voice_load() -> list[str]:
+        """Lấy danh sách giọng (chạy trên thread phụ) — lỗi -> []."""
+        from xiaozhi.voice import tts
+
+        try:
+            return list(tts.list_voices())
+        except Exception as exc:  # noqa: BLE001 — không được chặn UI
+            log.debug("list_voices lỗi: %s", exc)
+            return []
+
+    def _apply_voice_values(self, values) -> None:
+        """Nạp list giọng vào Spinner; giữ text đang lưu nếu không có trong list."""
+        if not self._root_layout:
+            return
+        try:
+            ids = self._ids()
+            cur = str(ids.tts_voice_input.text or "").strip()
+            vals = [str(v) for v in dict.fromkeys(values or []) if v]
+            if cur and cur not in vals:
+                vals = [cur] + vals
+            ids.tts_voice_input.values = vals
+            if not cur and vals:
+                ids.tts_voice_input.text = vals[0]
+        except Exception as exc:  # noqa: BLE001 — lỗi UI không được crash màn hình
+            log.debug("nạp danh sách giọng lỗi: %s", exc)
+
+    def _start_voice_populate(self) -> None:
+        """Nạp list giọng bằng thread phụ khi mở Cài đặt (không chặn UI)."""
+
+        def work() -> None:
+            self._post(self._apply_voice_values, self._voice_load())
+
+        threading.Thread(target=work, daemon=True).start()
 
     def save_settings(self) -> None:
         ids = self._ids()

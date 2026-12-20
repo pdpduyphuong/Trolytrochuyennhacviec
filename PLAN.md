@@ -164,10 +164,21 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 > (chỉ đặt Locale "vi" — không thể chọn nữ/nam hay giọng khác của TTS hệ thống).
 - [x] `tts.list_voices()` đa nền tảng: PC = `edge_tts.list_voices()` lọc locale `vi` (lỗi/offline → `VOICE_FALLBACK` 2 tên mặc định); Android = `TextToSpeech.getVoices()` lọc locale vi (lỗi → fallback) — test: fake edge_tts (vi+en → chỉ vi), lỗi → fallback; Android fake TTS — **xong**: PC+Android, test fake edge_tts/fake TTS
 - [x] Android nói theo giọng đã chọn: `_speak_android_text(text, block, voice)` → tra Voice theo tên qua `getVoices()` → `setVoice()` (không khớp → giữ Locale vi); `speak()` truyền `voice` xuống nhánh Android — test: khớp tên → setVoice đúng; không khớp → vẫn nói; speak truyền voice — **xong**: setVoice theo ten, truyen voice tu speak() (toan suite **209 passed**)
-- [ ] UI Cài đặt: đổi ô "Giọng nói (TTS)" TextInput → **Spinner** (id giữ `tts_voice_input` → load/save code không đổi) + `_start_voice_populate()` nạp list giọng bằng thread khi mở Cài đặt (giữ text đang lưu; lỗi → không crash) — test UI: `_apply_voice_values` set values; populate lỗi không ném; Spinner tồn tại
-- [ ] Cập nhật README (hàng "Giọng nói") + AGENTS.md (mục Giọng nói) cho khớp tính năng mới
-- [ ] `python -m pytest` toàn bộ xanh → commit + push → build APK (Actions)
+- [x] UI Cài đặt: đổi ô "Giọng nói (TTS)" TextInput → **Spinner** (id giữ `tts_voice_input` → load/save code không đổi) + `_start_voice_populate()` nạp list giọng bằng thread khi mở Cài đặt (giữ text đang lưu; lỗi → không crash) — test UI: `_apply_voice_values` set values; populate lỗi không ném; Spinner tồn tại — **xong**: Spinner id tts_voice_input + _start_voice_populate (thread)
+- [x] Cập nhật README (hàng "Giọng nói") + AGENTS.md (mục Giọng nói) cho khớp tính năng mới — **xong**: README + AGENTS.md
+- [x] `python -m pytest` toàn bộ xanh → commit + push → build APK (Actions) — **xong** (toan suite **215 passed**, push GD 15/16)
 - [ ] User test: Android đổi giọng TTS hệ thống được, PC spinner có giọng vi — **chờ user**
+
+
+## GĐ 16 — Sửa gõ tiếng Việt trên Android (20/12/2026)
+> User: "trên điện thoại chưa nhập tiếng việt được" — Gboard telex/VNI, hiện tượng **gõ phím dấu ra
+> thêm chữ** (gõ a+f ra "af", không ra "á"); app khác gõ được → lỗi do app.
+> Chẩn đoán: Kivy 2.1+ đổi default `input_type` = 'null' → Android chạy IME chế độ "generate key
+> events" (không compose/preedit → từng phím thành chữ thô). p4a pin SDL 2.30.11 (đủ xử lý
+> SDL_TEXTEDITING) + Kivy render preedit qua `window_on_textedit` → fix = bật `input_type: 'text'`.
+- [x] Set `input_type: 'text'` cho TextInput tiếng Việt (ô chat + ô nhắc việc; ô phút `input_filter:int` giữ nguyên) — test: 2 ô = 'text' — **xong**: chat + ô nhắc việc = 'text', 6 test moi
+- [x] Chạy `python -m pytest` toàn bộ xanh → commit + push (Actions build APK mới) — **xong** (**215 passed**) — build APK cho user test
+- [ ] User test: gõ telex a+f thấy "á" (compose) hoặc tối thiểu từ hoàn thành có dấu — **chờ user**
 
 
 ## Ghi chú bị chặn / rủi ro
