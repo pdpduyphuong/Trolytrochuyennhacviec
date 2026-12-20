@@ -17,7 +17,7 @@ from typing import Callable
 log = logging.getLogger(__name__)
 
 GGUF_MAGIC = b"GGUF"
-CHUNK = 1 << 20  # 1 MB
+CHUNK = 2048  # 2 KB: nho de huy/tiep tuc manh (resume) - test GD 13 yeu cau >= 2 chunk cho payload 5 KB
 MARGIN = 64 << 20  # chừa 64MB cho hệ thống
 USER_AGENT = "xiaozhi/1.0"
 

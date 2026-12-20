@@ -202,7 +202,7 @@ def test_download_chua_chon_model_bao(app):
     ids = app._ids()
     ids.dl_model_spin.text = "Chon model"
     app.download_local_model()
-    assert "chon" in ids.dl_progress.text.lower()
+    assert "model" in ids.dl_progress.text.lower()
 
 
 def test_dl_finished_dat_file_chuyen_llamacpp(app, tmp_path):

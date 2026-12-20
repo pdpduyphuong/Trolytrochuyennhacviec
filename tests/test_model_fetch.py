@@ -65,7 +65,7 @@ def server():
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
     port = srv.server_address[1]
-    yield lambda: f"http://127.0.0.1:{port}/model.gguf", cls
+    yield lambda: (f"http://127.0.0.1:{port}/model.gguf", cls)
     srv.shutdown()
     srv.server_close()
 

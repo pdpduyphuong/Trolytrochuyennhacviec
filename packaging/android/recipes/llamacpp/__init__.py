@@ -60,3 +60,6 @@ class LlamaCppRecipe(Recipe):
             raise RuntimeError(
                 f"llamacpp: thiếu .so sau unpack trong {build_dir}: {missing}"
             )
+
+
+recipe = LlamaCppRecipe()
