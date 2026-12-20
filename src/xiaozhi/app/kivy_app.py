@@ -11,6 +11,10 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+import time
+from pathlib import Path
+import time
+from pathlib import Path
 
 from kivy.app import App
 from kivy.clock import Clock
@@ -23,8 +27,9 @@ from kivy.uix.label import Label
 from kivy.uix.screenmanager import Screen
 from kivy.uix.textinput import TextInput
 
-from xiaozhi.config import MODE_AUTO, MODE_OFFLINE, MODE_ONLINE, AppConfig
+from xiaozhi.config import MODE_AUTO, MODE_OFFLINE, MODE_ONLINE, AppConfig, local_models_dir
 from xiaozhi.llm import presets
+from xiaozhi.llm.model_fetch import MODEL_PRESETS, download_model
 from xiaozhi.llm.router import LLMRouter
 from xiaozhi.storage import db
 from xiaozhi.tools import build_default_registry
@@ -160,13 +165,38 @@ KV = r"""
                     id: model_list
                     text: 'Chọn'
             Label:
-                text: 'Model local (Ollama)'
+                text: 'Model local'
                 halign: 'right'
                 text_size: self.size
             TextInput:
                 id: local_model_input
                 multiline: False
-                hint_text: 'vd: qwen3:4b'
+                hint_text: 'vd: qwen3:4b (Ollama) hoac file .gguf'
+            Label:
+                text: 'Tai model GGUF'
+                halign: 'right'
+                text_size: self.size
+            BoxLayout:
+                spacing: dp(6)
+                Spinner:
+                    id: dl_model_spin
+                    text: 'Chon model'
+                Button:
+                    id: dl_btn
+                    text: 'Tai'
+                    size_hint_x: None
+                    width: dp(70)
+                    on_release: app.download_local_model()
+            Label:
+                text: 'Tien do tai'
+                halign: 'right'
+                text_size: self.size
+            Label:
+                id: dl_progress
+                text: ''
+                halign: 'left'
+                valign: 'middle'
+                text_size: self.size
             Label:
                 text: 'Địa chỉ STT'
                 halign: 'right'
@@ -535,6 +565,9 @@ class XiaozhiApp(App):
             ids.api_key_input.text = ""
             ids.model_input.text = ""
         ids.local_model_input.text = str(c.provider(c.local_provider).get("model", ""))
+        ids.dl_model_spin.values = list(MODEL_PRESETS)
+        if ids.dl_model_spin.text in ("Chon model", ""):
+            ids.dl_model_spin.text = next(iter(MODEL_PRESETS))
         ids.stt_url_input.text = str(c.stt.get("base_url", ""))
         ids.stt_key_input.text = str(c.stt.get("api_key", ""))
         ids.stt_model_input.text = str(c.stt.get("model", ""))
@@ -572,6 +605,76 @@ class XiaozhiApp(App):
     def fill_model(self, value: str) -> None:
         if value and value not in ("Chon", "Tải danh sách model"):
             self._ids().model_input.text = value
+
+    # -- Tai model GGUF (che do Offline / llama.cpp) --------------------------
+    def download_local_model(self) -> None:
+        """Bam 'Tai': tai model da chon ve data dir; bam lan nua de huy."""
+        ids = self._ids()
+        thread = getattr(self, "_dl_thread", None)
+        if thread is not None and thread.is_alive():
+            self._dl_cancel = True
+            ids.dl_progress.text = "Dang huy..."
+            return
+
+        name = ids.dl_model_spin.text
+        url = MODEL_PRESETS.get(name)
+        if not url:
+            ids.dl_progress.text = "Hãy chọn model trước"
+            return
+
+        self._dl_cancel = False
+        self._dl_last = 0.0
+        ids.dl_btn.text = "Huy"
+        ids.dl_progress.text = "Dang tai..."
+        self._set_status(f"Dang tai model {name}...")
+
+        def progress(done: int, total: int) -> None:
+            now = time.monotonic()
+            if now - self._dl_last < 0.5 and (total < 0 or done < total):
+                return
+            self._dl_last = now
+            if total > 0:
+                txt = f"Da tai {done * 100 // total}% ({done >> 20}/{total >> 20} MB)"
+            else:
+                txt = f"Da tai {done >> 20} MB"
+            self._post(self._set_dl_progress, txt, ids)
+
+        def job() -> None:
+            try:
+                path = download_model(
+                    url,
+                    local_models_dir(),
+                    progress=progress,
+                    cancel=lambda: self._dl_cancel,
+                )
+            except Exception as exc:
+                self._post(self._dl_finished, str(exc), False, ids, None)
+                return
+            self._post(self._dl_finished, f"Da tai {path.name}", True, ids, path)
+
+        self._dl_thread = threading.Thread(target=job, daemon=True)
+        self._dl_thread.start()
+
+    def _set_dl_progress(self, text: str, ids) -> None:
+        ids.dl_progress.text = text
+
+    def _dl_finished(self, msg: str, ok: bool, ids, path) -> None:
+        ids.dl_btn.text = "Tai"
+        if ok and path is not None:
+            c = self.app_config
+            c.set_provider_field("llamacpp", model=str(path))
+            c.local_provider = "llamacpp"
+            c.save()
+            self.router.invalidate()
+            try:
+                ids.local_model_input.text = str(path)
+            except Exception:
+                pass
+            ids.dl_progress.text = f"OK - da dung llama.cpp: {path.name}"
+            self._set_status(f"Da tai model: {path.name}")
+        else:
+            ids.dl_progress.text = msg
+            self._set_status(msg)
 
     def check_connection(self) -> None:
         ids = self._ids()

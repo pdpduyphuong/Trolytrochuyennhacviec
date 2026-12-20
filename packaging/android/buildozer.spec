@@ -28,7 +28,9 @@ version = 0.1.0
 # numpy: ghi âm/tính toán; openssl+sqlite3: https + history.db;
 # pyjnius: gọi API Android (TTS, mở app, thông báo);
 # requests: gọi API LLM/STT; plyer: thông báo nhắc việc; apscheduler: hẹn giờ nhắc
-requirements = python3,kivy,numpy,openssl,sqlite3,pyjnius,requests,plyer,apscheduler
+requirements = python3,kivy,numpy,openssl,sqlite3,pyjnius,requests,plyer,apscheduler,llamacpp
+# recipe local trong repo (llamacpp: .so llama.cpp nhúng — xem packaging/android/recipes/)
+p4a.local_recipes = packaging/android/recipes
 
 orientation = portrait
 fullscreen = 0

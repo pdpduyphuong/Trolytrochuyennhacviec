@@ -51,6 +51,19 @@ DEFAULT_PROVIDERS: dict[str, dict[str, Any]] = {
         "model": "",
         "supports_tools": True,
     },
+    # llama.cpp nhúng (local, không cần mạng) — model = đường dẫn file GGUF;
+    # lib_dir rỗng = tự tìm (cạnh exe / cạnh model). tools không gọi trực tiếp,
+    # router bọc PromptToolsClient (prompt JSON).
+    "llamacpp": {
+        "base_url": "",
+        "api_key": "",
+        "model": "",
+        "lib_dir": "",
+        "n_ctx": 4096,
+        "max_tokens": 512,
+        "temperature": 0.7,
+        "supports_tools": False,
+    },
     "mock": {
         "base_url": "",
         "api_key": "",
@@ -75,6 +88,13 @@ def default_data_dir() -> Path:
         root = os.environ.get("APPDATA") or str(Path.home())
         return Path(root) / "Xiaozhi"
     return Path.home() / ".xiaozhi"
+
+
+def local_models_dir() -> Path:
+    """Thu muc chua file model GGUF tai ve (dung cho llama.cpp nhung)."""
+    d = default_data_dir() / "models"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
 def _deep_merge(base: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
@@ -109,14 +129,19 @@ class AppConfig:
                 log.warning("Không đọc được %s (%s) — dùng cấu hình mặc định", path, exc)
                 data = {}
         merged = _deep_merge(cls._defaults(), data)
+        # migration: config cũ trên Android chọn Ollama (không chạy được) → llama.cpp
+        if sys.platform == "android" and merged.get("local_provider") == "ollama":
+            merged["local_provider"] = "llamacpp"
         return cls(merged, path)
 
     @classmethod
     def _defaults(cls) -> dict[str, Any]:
+        # Android không có Ollama → local mặc định = llama.cpp nhúng
+        local = "llamacpp" if sys.platform == "android" else "ollama"
         return {
             "mode": MODE_AUTO,
             "online_provider": "gemini",
-            "local_provider": "ollama",
+            "local_provider": local,
             "providers": deepcopy(DEFAULT_PROVIDERS),
             "stt": {
                 # "gemini" = native generateContent (dùng chung key LLM);

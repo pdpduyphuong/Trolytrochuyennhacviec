@@ -7,6 +7,7 @@ Cài đặt luôn hiển thị model đang có hiệu lực với tài khoản c
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import requests
 
@@ -40,6 +41,11 @@ def build_client(
     """Tạo client từ dict cấu hình trong config.providers[name]."""
     if name == "mock":
         return MockLLMClient()
+    if name == "llamacpp":
+        # Local nhúng: không có base_url/api_key — tool calling nhờ prompt JSON
+        from xiaozhi.llm.llamacpp import LlamaCppClient
+
+        return PromptToolsClient(LlamaCppClient(cfg))
     # cfg là dict CỦA provider (base_url/api_key/model...) — không kiểm tra
     # `name in cfg` (sai: tên provider không bao giờ là khoá của dict con →
     # mọi provider thật từng bị từ chối). Chỉ báo lỗi khi cfg rỗng/thiếu URL.
@@ -61,6 +67,10 @@ def build_client(
 
 def list_models(name: str, cfg: dict, api_key: str) -> list[str]:
     """GET /models của provider — dùng cho nút 'Kiểm tra kết nối' trong Cài đặt."""
+    if name == "llamacpp":
+        # local: không có endpoint — liệt kê tên file GGUF đang cấu hình
+        model = str(cfg.get("model") or "")
+        return [Path(model).name] if model else []
     base_url = str(cfg.get("base_url", "")).rstrip("/") + "/"
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     try:

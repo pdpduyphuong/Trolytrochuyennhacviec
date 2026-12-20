@@ -187,3 +187,44 @@ def test_mic_tu_choi_quyen_thong_bao_ro(app, monkeypatch):
     # có thêm 1 bong bóng lỗi với hướng dẫn bật quyền (Bubble là Label)
     assert len(app.chat_screen.ids.messages.children) == before + 1
     assert "chưa cho phép dùng mic" in app.chat_screen.ids.messages.children[0].text
+
+
+# -- GD 13: nut tai model GGUF --------------------------------------------------
+def test_settings_load_dl_presets(app):
+    app.load_settings_to_ui()
+    ids = app._ids()
+    assert len(ids.dl_model_spin.values) >= 3
+    assert ids.dl_model_spin.text in ids.dl_model_spin.values
+    assert ids.dl_btn.text == "Tai"
+
+
+def test_download_chua_chon_model_bao(app):
+    ids = app._ids()
+    ids.dl_model_spin.text = "Chon model"
+    app.download_local_model()
+    assert "chon" in ids.dl_progress.text.lower()
+
+
+def test_dl_finished_dat_file_chuyen_llamacpp(app, tmp_path):
+    ids = app._ids()
+    fake = tmp_path / "qwen.gguf"
+    fake.write_bytes(b"GGUF\x03\x00\x00\x00")
+
+    app._dl_finished(f"Da tai {fake.name}", True, ids, fake)
+
+    c = app.app_config
+    assert c.local_provider == "llamacpp"
+    assert c.provider("llamacpp")["model"] == str(fake)
+    assert ids.dl_btn.text == "Tai"
+    assert "OK" in ids.dl_progress.text
+    reloaded = AppConfig.load(tmp_path / "config.json")
+    assert reloaded.provider("llamacpp")["model"] == str(fake)
+
+
+def test_dl_finished_loi_giu_nguyen_config(app, tmp_path):
+    ids = app._ids()
+    before = app.app_config.local_provider
+    app._dl_finished("Khong tai duoc (HTTP 404)", False, ids, None)
+    assert app.app_config.local_provider == before
+    assert "404" in ids.dl_progress.text
+    assert ids.dl_btn.text == "Tai"

@@ -15,6 +15,7 @@ from xiaozhi.llm.base import LLMError
 from xiaozhi.llm.mock_client import MockLLMClient
 from xiaozhi.llm.openai_compat import OpenAICompatClient
 from xiaozhi.llm.presets import build_client
+from xiaozhi.llm.prompt_tools import PromptToolsClient
 from xiaozhi.llm.router import LLMRouter
 
 
@@ -34,6 +35,12 @@ def test_build_client_moi_provider_mac_dinh_deu_build_duoc():
         if name == "mock":
             continue
         client = build_client(name, dict(cfg), api_key="k")
+        if name == "llamacpp":
+            # local nhúng: không phải OpenAI-compat — bọc PromptToolsClient (prompt JSON)
+            from xiaozhi.llm.llamacpp import LlamaCppClient
+
+            assert isinstance(client, PromptToolsClient) and isinstance(client.inner, LlamaCppClient)
+            continue
         assert isinstance(client, OpenAICompatClient), name
 
 

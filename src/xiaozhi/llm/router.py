@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Callable
 
 from xiaozhi.config import MODE_AUTO, MODE_OFFLINE, MODE_ONLINE, AppConfig
@@ -83,6 +84,14 @@ class LLMRouter:
             cfg = self.config.provider(name)
         except KeyError as exc:
             return str(exc)
+        if name == "llamacpp":
+            # local nhúng: không cần base_url/key — chỉ cần file GGUF
+            model = str(cfg.get("model") or "").strip()
+            if not model:
+                return "chưa có file model local (llama.cpp)"
+            if not Path(model).expanduser().is_file():
+                return f"không thấy file model: {model}"
+            return None
         if not cfg.get("base_url"):
             return "chưa có base_url"
         if name != "ollama" and not self.config.api_key_for(name):
