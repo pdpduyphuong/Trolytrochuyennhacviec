@@ -160,3 +160,23 @@ def test_thieu_dung_luong_bao_loi(server, tmp_path, monkeypatch):
 def test_thieu_mang_bao_loi(tmp_path):
     with pytest.raises(ModelFetchError, match="Không kết nối"):
         download_model("http://127.0.0.1:1/khong-ton-tai.gguf", tmp_path)
+
+
+def test_download_truyen_ssl_context_vao_urlopen(monkeypatch, tmp_path):
+    """urlopen phai nhan context= SSLContext voi CA ro rang (GD 14 v2):
+    neu chi set env SSL_CERT_FILE ma Android khong doc thi van loi SSL."""
+    import ssl
+
+    from xiaozhi.llm import model_fetch
+
+    seen = {}
+
+    def fake_urlopen(req, timeout=None, context=None, **kw):
+        seen["context"] = context
+        raise model_fetch.urllib.error.URLError("dung cho test")
+
+    monkeypatch.setattr(model_fetch.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(ModelFetchError):
+        download_model("https://vi-du.example/m.gguf", tmp_path)
+    assert isinstance(seen["context"], ssl.SSLContext)
+    assert seen["context"].get_ca_certs()  # context phai co chung chi (certifi)

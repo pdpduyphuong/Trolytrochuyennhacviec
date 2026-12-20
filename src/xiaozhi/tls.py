@@ -48,3 +48,24 @@ def setup_ca_bundle() -> str | None:
             os.environ.setdefault("SSL_CERT_DIR", d)
             return d
     return None
+
+
+def https_context():
+    """SSLContext cho urllib (tai model): cafile tuong minh = certifi.
+
+    Khac viec chi set SSL_CERT_FILE (env co the khong duoc doc dung tren may
+    Android), truyen context= vao urlopen de ro rang dung CA nao — cung loai
+    nhung loi SSL CERTIFICATE_VERIFY_FAILED con lai (GD 14).
+    """
+    import ssl
+
+    try:
+        import certifi
+
+        path = certifi.where()
+        if os.path.isfile(path):
+            return ssl.create_default_context(cafile=path)
+        log.debug("certifi.where() khong ton tai: %s", path)
+    except Exception as exc:
+        log.debug("khong dung duoc certifi cho context: %s", exc)
+    return ssl.create_default_context()  # doc SSL_CERT_FILE/SSL_CERT_DIR da setup

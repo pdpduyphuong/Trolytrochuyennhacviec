@@ -71,3 +71,12 @@ def test_main_goi_setup_ca_bundle():
     """xiaozhi.main (entry GUI/CLI/Android) phải gọi setup trước khi chạy app."""
     src = (ROOT / "src" / "xiaozhi" / "main.py").read_text(encoding="utf-8")
     assert "setup_ca_bundle" in src
+
+
+def test_https_context_co_chung_chi():
+    """https_context() tra SSLContext da nap cert tu certifi (khong rong)."""
+    import ssl
+
+    ctx = tls.https_context()
+    assert isinstance(ctx, ssl.SSLContext)
+    assert ctx.get_ca_certs(), "context phai co chung chi"

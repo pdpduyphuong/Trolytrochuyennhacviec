@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Callable
+from xiaozhi.tls import https_context
 
 log = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ def _head_length(url: str) -> int:
     """Content-Length qua HEAD; lỗi -> -1 (không biết tổng)."""
     req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30, context=https_context()) as resp:
             return int(resp.headers.get("Content-Length") or -1)
     except Exception:
         return -1
@@ -110,7 +111,7 @@ def download_model(
 
     req = urllib.request.Request(url, headers=headers)
     try:
-        resp = urllib.request.urlopen(req, timeout=60)
+        resp = urllib.request.urlopen(req, timeout=60, context=https_context())
     except urllib.error.HTTPError as exc:
         if exc.code == 416:  # Range vượt quá kích thước thật -> tải lại từ đầu
             part.unlink(missing_ok=True)
