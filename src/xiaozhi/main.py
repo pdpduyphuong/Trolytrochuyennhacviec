@@ -16,6 +16,7 @@ import sys
 from xiaozhi import __version__
 from xiaozhi.config import MODE_AUTO, MODE_OFFLINE, MODE_ONLINE, AppConfig
 from xiaozhi.logging_setup import setup_logging
+from xiaozhi.tls import setup_ca_bundle
 
 log = logging.getLogger("xiaozhi.main")
 
@@ -127,6 +128,7 @@ def launch_gui(config: AppConfig, router) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     setup_logging(logging.WARNING)
+    setup_ca_bundle()  # HTTPS can CA - Android khong co CA he thong (GD 14)
 
     config = _load_config(args)
 

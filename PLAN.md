@@ -137,6 +137,19 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [ ] APK mới → user test **tắt mạng → chat local** trên điện thoại — **chờ user xác nhận**
 - [x] Cập nhật README/AGENTS/PLAN cho khớp (20/12): README không còn "để sau" — offline Android = llama.cpp nhúng + tải model trong app; AGENTS.md đã khớp sẵn (mục Offline/Giới hạn)
 
+## GĐ 14 — Sửa lỗi SSL + mic/chat trên Android (20/12/2026)
+> User cài APK run #11 và báo 3 lỗi: (1) mic xin quyền OK nhưng không ghi được,
+> (2) bấm Tải model báo lỗi, (3) nhập key xong chat vẫn lỗi. Screenshot chứa
+> `[SSL: CERTIFICATE_VERIFY_FAILED]`. Chẩn đoán: APK **đã có** certifi 2026.11.20
+> trong `libpybundle.so` (p4a tự cài khi build requests) nhưng **`model_fetch`
+> dùng `urllib` không đọc certifi** → `ssl.create_default_context()` không có CA
+> trên Android → lỗi SSL. (requests/STT/chat tự dùng certifi nên khác nguyên nhân.)
+- [x] Fix SSL: set SSL_CERT_FILE + REQUESTS_CA_BUNDLE = certifi.where() o entry xiaozhi.main (guard isfile + fallback CA he thong Android) - **xong**: tls.py + 6 test (toan suite **200 passed**); kiem chung APK co certifi 2026.11.20 trong libpybundle.so + p4a unpackPyBundle bung ra dia
+- [ ] Chẩn đoán lỗi chat sau khi nhập key — chờ user gửi đúng text lỗi (screenshot) để phân biệt SSL vs key/model
+- [ ] Chẩn đoán mic: xin quyền OK nhưng không ghi — chờ user gửi text lỗi/screenshot (recorder m4a vs STT)
+- [ ] `python -m pytest` toàn bộ xanh → commit + push → build APK run #12 (Actions)
+- [ ] User cài run #12 → test lại 3 lỗi: tải model, chat, mic — **chờ user xác nhận**
+
 ## GĐ 7 — Hoàn thiện
 - [x] `README.md`: hướng dẫn cài, lấy API key Gemini, chạy dev, build exe/APK, cấu hình offline, giới hạn đã biết
 - [x] Chạy toàn bộ `python -m pytest` lần cuối + thử `python -m xiaozhi --cli --provider mock "mở google.com"` có gọi tool — **115 passed, 1 skipped; CLI gọi `open_url` thật, exit 0 (2026-12-18)**
