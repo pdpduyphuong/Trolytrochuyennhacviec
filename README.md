@@ -2,7 +2,7 @@
 
 Trợ lý AI giống Xiaozhi viết bằng **Python + Kivy**: trò chuyện, mở ứng dụng, mở
 trang web, nhắc việc, giọng nói (nói vào — máy nói lại), chạy được cả **online**
-(Gemini) lẫn **offline** (Ollama trên PC).
+(Gemini) lẫn **offline** (Ollama trên PC, llama.cpp nhúng trên Android).
 
 > Trạng thái: đang trong giai đoạn xây dựng đầu tiên — xem `PLAN.md` để biết
 > bước nào đã xong, bước nào đang chờ.
@@ -18,7 +18,7 @@ trang web, nhắc việc, giọng nói (nói vào — máy nói lại), chạy �
 | Chế độ mạng | **Tự động** (mạng OK → Gemini, lỗi/tắt mạng → local) / **Chỉ online** / **Chỉ offline** |
 | Provider | Gemini (mặc định), Groq, OpenRouter, Ollama — cùng một lớp OpenAI-compatible |
 | Offline PC | Ollama tại `localhost:11434` |
-| Offline Android | TTS dùng **hệ thống** (TextToSpeech), LLM local để sau (llama.cpp nhúng) |
+| Offline Android | TTS dùng **hệ thống** (TextToSpeech), LLM local = **llama.cpp nhúng** + tải model GGUF trong app (Qwen3 0.6/1.7/4B) |
 
 ## 1. Cài để phát triển (PC)
 
@@ -54,6 +54,8 @@ python -m xiaozhi --cli --provider mock "nhắc việc 10 phút nữa họp"
 # AI thật trên máy (cần cài Ollama + tải model, ví dụ: ollama pull qwen3:4b)
 python -m xiaozhi --mode offline --provider ollama "hôm nay trời thế nào"
 ```
+
+Trên **Android**: llama.cpp đã nhúng trong APK — mở *Cài đặt* → chọn preset model (Qwen3 0.6B / 1.7B / 4B) → **Tải** (có tiến độ, tải dở tiếp tục được) → chuyển chế độ mạng sang **Chỉ offline**.
 
 Lệnh hữu ích khác:
 
@@ -148,13 +150,13 @@ AGENTS.md             quy tắc làm việc của dự án
 
 ## 5. Giới hạn đã biết
 
-- **APK thật** chưa có artifact lần đầu — cần chạy GitHub Actions (mục 3).
+- **APK thật**: tải ở tab Actions → Artifacts sau mỗi lần build (~16 phút). Bản run #11 (20/12) đã có llama.cpp nhúng + nút tải model.
 - Nhắc việc trên Android chỉ nhắc khi app đang chạy (cần AlarmManager native để
   nhắc khi app đã tắt — ngoài phạm vi bản đầu).
 - STT/TTS **offline trên PC** (faster-whisper, Piper) chưa cài — đang dùng
   online; muốn offline thì cài thêm, code đã có guard.
-- Ollama chưa hỗ trợ chính thức trên Android (đó là lý do bản Android sẽ nhúng
-  llama.cpp ở giai đoạn sau).
+- Ollama chưa hỗ trợ chính thức trên Android → bản Android dùng **llama.cpp nhúng**
+  (có trong APK) + model GGUF tải ngay trong app; Ollama vẫn là lựa chọn cho PC.
 
 ## 6. Cấu hình & bảo mật
 
