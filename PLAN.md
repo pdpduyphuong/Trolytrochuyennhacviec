@@ -134,7 +134,7 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] `config.py` + `presets.py`: provider `llamacpp` (tham số: `lib_dir`, `model`, `n_ctx`, `n_threads`, `temperature`, `max_tokens`, `no_think`; `supports_tools: False` → `build_client` bọc `PromptToolsClient`) — Android mặc định `local_provider="llamacpp"` + migration config cũ `ollama→llamacpp`; router `_skippable` bỏ qua khi thiếu file GGUF; `list_models` trả tên file — **test: 179 passed, 1 skipped (20/12)** (fallback mạng lỗi → local đã có sẵn ở test_router)
 - [x] Tải model trong app (20/12): nút ở Cài đặt (URL GGUF → data dir, có tiến độ, kiểm tra dung lượng trống, báo lỗi rõ) — **xong**: nút Tải/Hủy + tiến độ + kiểm tra dung lượng + GGUF magic; 3 preset Qwen3 (0.6/1.7/4B, URL đã check 200); tải dở tiếp tục được (Range); xong tự chuyển `local_provider=llamacpp` — 11 test HTTP server giả + 4 test UI (toàn suite **194 passed, 1 skipped**)
 - [x] CI: build llama.cpp arm64 trong workflow + đưa vào APK (20/12): recipe local `packaging/android/recipes/llamacpp/` + `p4a.local_recipes` — run #10 FAIL (`no attribute 'recipe'`) → thêm `recipe = LlamaCppRecipe()`; **run #11 SUCCESS** (run id 50609270562): APK 36.2MB đã verify chứa đủ **11 `.so` llama.cpp** (`lib/arm64-v8a/libllama.so` 4.8MB + libggml + 7 backend CPU) — test YAML/spec (không build thật local được)
-- [ ] APK mới → user test **tắt mạng → chat local** trên điện thoại — **chờ user xác nhận**
+- [ ] User cua `Downloads\xiaozhi-0.1.0-run12.apk` (build 865da52) -> test lai: mic noi duoc, tai model co tien do khong loi SSL, chat van chay - **cho user xac nhan**
 - [x] Cập nhật README/AGENTS/PLAN cho khớp (20/12): README không còn "để sau" — offline Android = llama.cpp nhúng + tải model trong app; AGENTS.md đã khớp sẵn (mục Offline/Giới hạn)
 
 ## GĐ 14 — Sửa lỗi SSL + mic/chat trên Android (20/12/2026)
@@ -147,7 +147,7 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] Fix SSL: set SSL_CERT_FILE + REQUESTS_CA_BUNDLE = certifi.where() o entry xiaozhi.main (guard isfile + fallback CA he thong Android) - **xong**: tls.py + 6 test (toan suite **200 passed**); kiem chung APK co certifi 2026.11.20 trong libpybundle.so + p4a unpackPyBundle bung ra dia
 - [x] Chẩn đoán lỗi chat (20/12): user gửi screenshot **chat đã chạy được** ("xin chao" -> tra loi binh thuong tren APK run #11) - loi "ket noi" luc dau la thoang (khi dang test tat mang); chat dung requests + certifi nen khong d loi SSL cua urllib
 - [x] Chẩn đoán + fix mic (20/12): screenshot loi "type object android.media.MediaRecorder has no attribute AudioSource" -> pyjnius khong expose lop lung; thay bang hang so nguyen (MIC=1, MPEG_4=2, AAC=3) trong recorder.py - test fake jnius khong co nested class (toan suite **201 passed**)
-- [ ] `python -m pytest` toàn bộ xanh → commit + push → build APK run #12 (Actions)
+- [x] `python -m pytest` toàn bộ xanh + commit + push + build APK (20/12): 2 fix GUI SSL (28d5966) + mic (865da52) - run id 50633703528 (head 865da52) SUCCESS, APK 36.3MB da verify chua 2 fix trong private.tar - **201 passed, 1 skipped**
 - [ ] User cài run #12 → test lại 3 lỗi: tải model, chat, mic — **chờ user xác nhận**
 
 ## GĐ 7 — Hoàn thiện
