@@ -145,8 +145,8 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 > dùng `urllib` không đọc certifi** → `ssl.create_default_context()` không có CA
 > trên Android → lỗi SSL. (requests/STT/chat tự dùng certifi nên khác nguyên nhân.)
 - [x] Fix SSL: set SSL_CERT_FILE + REQUESTS_CA_BUNDLE = certifi.where() o entry xiaozhi.main (guard isfile + fallback CA he thong Android) - **xong**: tls.py + 6 test (toan suite **200 passed**); kiem chung APK co certifi 2026.11.20 trong libpybundle.so + p4a unpackPyBundle bung ra dia
-- [ ] Chẩn đoán lỗi chat sau khi nhập key — chờ user gửi đúng text lỗi (screenshot) để phân biệt SSL vs key/model
-- [ ] Chẩn đoán mic: xin quyền OK nhưng không ghi — chờ user gửi text lỗi/screenshot (recorder m4a vs STT)
+- [x] Chẩn đoán lỗi chat (20/12): user gửi screenshot **chat đã chạy được** ("xin chao" -> tra loi binh thuong tren APK run #11) - loi "ket noi" luc dau la thoang (khi dang test tat mang); chat dung requests + certifi nen khong d loi SSL cua urllib
+- [x] Chẩn đoán + fix mic (20/12): screenshot loi "type object android.media.MediaRecorder has no attribute AudioSource" -> pyjnius khong expose lop lung; thay bang hang so nguyen (MIC=1, MPEG_4=2, AAC=3) trong recorder.py - test fake jnius khong co nested class (toan suite **201 passed**)
 - [ ] `python -m pytest` toàn bộ xanh → commit + push → build APK run #12 (Actions)
 - [ ] User cài run #12 → test lại 3 lỗi: tải model, chat, mic — **chờ user xác nhận**
 

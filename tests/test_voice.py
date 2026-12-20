@@ -249,3 +249,55 @@ def test_record_android_dung_duoi_m4a(monkeypatch, tmp_path):
     # đã đúng đuôi thì giữ nguyên
     out2 = recorder.record(1.0, out_path=tmp_path / "b.m4a")
     assert out2.suffix == ".m4a"
+
+
+def test_record_android_khong_can_nested_class(monkeypatch, tmp_path):
+    """pyjnius khong expose MediaRecorder.AudioSource (bug run #11) ->
+    _record_android phai dung hang so nguyen va van ghi duoc file."""
+    import sys
+    import types
+
+    monkeypatch.setattr(recorder, "is_android", lambda: True)
+    calls = {}
+
+    class FakeMediaRecorder:
+        def setAudioSource(self, v):
+            calls["src"] = v
+
+        def setOutputFormat(self, v):
+            calls["fmt"] = v
+
+        def setAudioEncoder(self, v):
+            calls["enc"] = v
+
+        def setOutputFile(self, p):
+            calls["file"] = p
+
+        def prepare(self):
+            pass
+
+        def start(self):
+            pass
+
+        def stop(self):
+            from pathlib import Path
+
+            Path(calls["file"]).write_bytes(b"m4a")
+
+        def release(self):
+            pass
+
+    def autoclass(name):
+        if name == "android.media.MediaRecorder":
+            return FakeMediaRecorder
+        raise KeyError(name)
+
+    fake = types.ModuleType("jnius")
+    fake.autoclass = autoclass
+    monkeypatch.setitem(sys.modules, "jnius", fake)
+
+    out = recorder._record_android(0.05, tmp_path / "x.m4a")
+    assert out.exists()
+    assert calls["src"] == 1  # AudioSource.MIC
+    assert calls["fmt"] == 2  # OutputFormat.MPEG_4
+    assert calls["enc"] == 3  # AudioEncoder.AAC

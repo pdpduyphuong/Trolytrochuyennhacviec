@@ -16,6 +16,15 @@ from xiaozhi.config import default_data_dir
 log = logging.getLogger(__name__)
 
 SAMPLE_RATE = 16_000  # chuẩn cho Whisper/Gemini STT
+# Hang so MediaRecorder - pyjnius KHONG expose lop lung qua attribute cua lop cha
+# (bug run #11: "type object 'android.media.MediaRecorder' has no attribute
+# 'AudioSource'"). Gia tri co dinh tu Android API 1:
+#   MediaRecorder.AudioSource.MIC = 1
+#   MediaRecorder.OutputFormat.MPEG_4 = 2
+#   MediaRecorder.AudioEncoder.AAC = 3
+AUDIO_SOURCE_MIC = 1
+OUTPUT_FORMAT_MPEG4 = 2
+AUDIO_ENCODER_AAC = 3
 
 
 def _voice_dir() -> Path:
@@ -86,9 +95,9 @@ def _record_android(seconds: float, out_path: Path) -> Path:
     try:
         MediaRecorder = autoclass("android.media.MediaRecorder")
         recorder = MediaRecorder()
-        recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
-        recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+        recorder.setAudioSource(AUDIO_SOURCE_MIC)
+        recorder.setOutputFormat(OUTPUT_FORMAT_MPEG4)
+        recorder.setAudioEncoder(AUDIO_ENCODER_AAC)
         recorder.setOutputFile(str(out_path))
         recorder.prepare()
         recorder.start()
