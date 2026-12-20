@@ -149,7 +149,7 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] Chẩn đoán lỗi chat (20/12): user gửi screenshot **chat đã chạy được** ("xin chao" -> tra loi binh thuong tren APK run #11) - loi "ket noi" luc dau la thoang (khi dang test tat mang); chat dung requests + certifi nen khong d loi SSL cua urllib
 - [x] Chẩn đoán + fix mic (20/12): screenshot loi "type object android.media.MediaRecorder has no attribute AudioSource" -> pyjnius khong expose lop lung; thay bang hang so nguyen (MIC=1, MPEG_4=2, AAC=3) trong recorder.py - test fake jnius khong co nested class (toan suite **201 passed**)
 - [x] `python -m pytest` toàn bộ xanh + commit + push + build APK (20/12): 2 fix GUI SSL (28d5966) + mic (865da52) - run id 50633703528 (head 865da52) SUCCESS, APK 36.3MB da verify chua 2 fix trong private.tar - **201 passed, 1 skipped**
-- [ ] User cài run #12 → test lại 3 lỗi: tải model, chat, mic — **chờ user xác nhận**
+- [x] User cài run #12 → test lại 3 lỗi: tải model, chat, mic — **chờ user xác nhận** — **xong**: user xác nhận tải model OK (run13), mic + chat chạy (screenshot 20/12 run14)
 
 ## GĐ 7 — Hoàn thiện
 - [x] `README.md`: hướng dẫn cài, lấy API key Gemini, chạy dev, build exe/APK, cấu hình offline, giới hạn đã biết
@@ -178,7 +178,27 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 > SDL_TEXTEDITING) + Kivy render preedit qua `window_on_textedit` → fix = bật `input_type: 'text'`.
 - [x] Set `input_type: 'text'` cho TextInput tiếng Việt (ô chat + ô nhắc việc; ô phút `input_filter:int` giữ nguyên) — test: 2 ô = 'text' — **xong**: chat + ô nhắc việc = 'text', 6 test moi
 - [x] Chạy `python -m pytest` toàn bộ xanh → commit + push (Actions build APK mới) — **xong** (**215 passed**) — build APK cho user test
-- [ ] User test: gõ telex a+f thấy "á" (compose) hoặc tối thiểu từ hoàn thành có dấu — **chờ user**
+- [x] User test: gõ telex a+f thấy "á" (compose) hoặc tối thiểu từ hoàn thành có dấu — **chờ user** — **xong**: user go duoc cau tieng Viet co dau tren APK run14 (screenshot 23:23)
+
+
+## GĐ 17 — Sửa 3 lỗi từ screenshot run14 (20/12/2026)
+> Screenshot 23:23: (1) "Không nạp được backend CPU: undefined symbol: ggml_backend_load_all",
+> (2) "llama.cpp không nạp được model" (2 lần), (3) TTS không đọc trả lời + chế độ "Đọc trả lời"
+> tự tắt sau khi Lưu.
+- [x] Chẩn đoán backend (20/12): kiểm thật — ggml.dll Windows CÓ symbol, ggml-base.dll KHÔNG; parse
+  ELF dynsym .so trong APK run14: `libggml.so` CÓ `ggml_backend_load_all`+`_from_path`,
+  `libggml-base.so` KHÔNG → code Android hardcode libggml-base sai; lỗi (2) do `_lib` cache ngay cả khi
+  nạp backend lỗi → lần sau bỏ qua bước nạp backend → model load thất bại
+- [x] `_load_backends` Android: bỏ hardcode libggml-base — vòng thử `libggml.so` → `libggml-base.so` — **xong**: 3 test fake CDLL (dung lib/thu lai/bao loi)
+  lấy symbol `ggml_backend_load_all` (đúng nơi symbol sống) — test: fake CDLL symbol ở libggml.so →
+  gọi đúng; libggml.so OSError → fallback base; cả 2 thiếu → LLMError rõ
+- [x] `load_library` chỉ gán `_lib` SAU khi nạp backend thành công (thất bại → lần sau thử lại hết, — **xong**: bien local `lib`, cache sau backend OK (integration Windows xanh)
+  hết trạng thái "đã cache nhưng thiếu backend")
+- [x] Fix TTS tự tắt: KV Spinner là 'Bật'/'Tắt' nhưng load ghi "Bat"/"Tat" && save so sánh `== "Bat"` — **xong**: load/save 'Bật'/'Tắt' + test toggle (toan suite **219 passed**)
+  → user bấm "Bật" + Lưu → lưu thành False — đổi load sang 'Bật'/'Tắt', save `in ("Bật", "Bat")` —
+  test: set 'Bật' → save → enabled True → load lại vẫn 'Bật'
+- [x] `python -m pytest` toàn bộ xanh → commit + push → build APK run15 — **xong** — push build APK run15
+- [ ] User test run15: model local nạp + chat local được, TTS đọc, bật/tắt giữ nguyên — **chờ user**
 
 
 ## Ghi chú bị chặn / rủi ro

@@ -576,7 +576,7 @@ class XiaozhiApp(App):
         ids.stt_key_input.text = str(c.stt.get("api_key", ""))
         ids.stt_model_input.text = str(c.stt.get("model", ""))
         ids.tts_voice_input.text = str(c.tts.get("voice", ""))
-        ids.tts_spin.text = "Bat" if c.tts.get("enabled") else "Tat"
+        ids.tts_spin.text = "Bật" if c.tts.get("enabled") else "Tắt"
 
 
     # -- Chọn giọng nói (GD 15) ------------------------------------------------
@@ -634,7 +634,7 @@ class XiaozhiApp(App):
         )
         c.tts.update(
             voice=ids.tts_voice_input.text.strip(),
-            enabled=ids.tts_spin.text == "Bat",
+            enabled=ids.tts_spin.text in ("Bật", "Bat"),
         )
         c.save()
         self.router.invalidate()

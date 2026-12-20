@@ -286,3 +286,15 @@ def test_start_voice_populate_khong_crash(app, monkeypatch):
 
     monkeypatch.setattr(tts, "list_voices", boom)
     app._start_voice_populate()
+
+
+def test_tts_doc_tra_loi_khong_tu_tat(app, tmp_path):
+    """Chon 'Bật' + Luu phai luu enabled=True (truoc do save so sanh == 'Bat'
+    -> chon 'Bật' van luu False = "tu tat" ma user bao)."""
+    ids = app._ids()
+    ids.tts_spin.text = "Bật"
+    app.save_settings()
+    reloaded = AppConfig.load(tmp_path / "config.json")
+    assert reloaded.tts["enabled"] is True
+    app.load_settings_to_ui()
+    assert ids.tts_spin.text == "Bật"

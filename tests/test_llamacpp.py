@@ -184,3 +184,71 @@ def test_llamacpp_tool_call_qua_prompt_json():
     )
     # model tuân theo prompt JSON -> có tool_calls; không thì text rỗng cũng là lỗi
     assert [t.name for t in out.tool_calls] == ["get_time"], f"không gọi tool: {out.text!r}"
+
+
+# -- Fix backend Android (GD 17) -------------------------------------------------
+class _FakeFn:
+    """Giả hàm ctypes: cho gán argtypes/restype và gọi được."""
+
+    def __init__(self, calls: list):
+        self.argtypes = None
+        self.restype = None
+        self._calls = calls
+
+    def __call__(self):
+        self._calls.append("load_all")
+
+
+def _obj_with_sym(calls: list):
+    o = type("O", (), {})()
+    o.ggml_backend_load_all = _FakeFn(calls)
+    return o
+
+
+def test_load_backends_android_dung_libggml_co_symbol(monkeypatch):
+    """Symbol o libggml.so (run14 hardcode libggml-base.so -> undefined symbol)."""
+    import xiaozhi.llm.llamacpp as lc
+
+    monkeypatch.setattr(sys, "platform", "android")
+    monkeypatch.setattr(lc, "_backends_loaded", False)
+    loaded: list = []
+    called: list = []
+
+    def fake_cdll(name, mode=0):
+        loaded.append(name)
+        if name == "libggml.so":
+            return _obj_with_sym(called)
+        return object()  # libggml-base: khong co symbol
+
+    monkeypatch.setattr(lc.ctypes, "CDLL", fake_cdll)
+    lc._load_backends({})
+    assert loaded == ["libggml.so"]
+    assert called == ["load_all"]
+
+
+def test_load_backends_android_fallback_sau_libggml_loi(monkeypatch):
+    """libggml.so loi tai -> van thu tiep libggml-base.so."""
+    import xiaozhi.llm.llamacpp as lc
+
+    monkeypatch.setattr(sys, "platform", "android")
+    monkeypatch.setattr(lc, "_backends_loaded", False)
+    called: list = []
+
+    def fake_cdll(name, mode=0):
+        if name == "libggml.so":
+            raise OSError("khong tai duoc")
+        return _obj_with_sym(called)
+
+    monkeypatch.setattr(lc.ctypes, "CDLL", fake_cdll)
+    lc._load_backends({})
+    assert called == ["load_all"]
+
+
+def test_load_backends_android_thieu_symbol_bao_loi_ro(monkeypatch):
+    import xiaozhi.llm.llamacpp as lc
+
+    monkeypatch.setattr(sys, "platform", "android")
+    monkeypatch.setattr(lc, "_backends_loaded", False)
+    monkeypatch.setattr(lc.ctypes, "CDLL", lambda name, mode=0: object())
+    with pytest.raises(lc.LLMError, match="backend CPU"):
+        lc._load_backends({})

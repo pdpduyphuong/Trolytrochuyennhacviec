@@ -174,7 +174,7 @@ def load_library(cfg: dict[str, Any] | None = None) -> ctypes.CDLL:
         name = _lib_filename()
         if sys.platform == "android":
             try:
-                _lib = ctypes.CDLL(name, mode=getattr(ctypes, "RTLD_GLOBAL", 0))
+                lib = ctypes.CDLL(name, mode=getattr(ctypes, "RTLD_GLOBAL", 0))
             except OSError as exc:
                 raise LLMError(f"Không nạp được {name}: {exc}") from exc
         else:
@@ -190,20 +190,21 @@ def load_library(cfg: dict[str, Any] | None = None) -> ctypes.CDLL:
                 except OSError:
                     pass
             try:
-                _lib = ctypes.CDLL(str(lib_dir / name))
+                lib = ctypes.CDLL(str(lib_dir / name))
             except OSError as exc:
                 raise LLMError(f"Không nạp được {lib_dir / name}: {exc}") from exc
             _lib_dir_loaded = str(lib_dir)
-        _bind(_lib)
+        _bind(lib)
         if not _backend_inited:
             # log_set NGAY sau khi bind (nếu không, ggml in thẳng ra stderr)
             _LOG_CB = ctypes.CFUNCTYPE(
                 None, ctypes.c_int, ctypes.c_char_p, ctypes.c_void_p
             )(_log_callback)
-            _lib.llama_log_set(_LOG_CB, None)
-            _lib.llama_backend_init()
+            lib.llama_log_set(_LOG_CB, None)
+            lib.llama_backend_init()
             _backend_inited = True
         _load_backends(cfg)
+        _lib = lib  # chỉ cache SAU khi backend nạp OK — lỗi → lần sau load lại thử
         return _lib
 
 
@@ -215,10 +216,27 @@ def _load_backends(cfg: dict[str, Any]) -> None:
         return
     try:
         if sys.platform == "android":
-            ggml = ctypes.CDLL("libggml-base.so", mode=getattr(ctypes, "RTLD_GLOBAL", 0))
-            ggml.ggml_backend_load_all.argtypes = []
-            ggml.ggml_backend_load_all.restype = None
-            ggml.ggml_backend_load_all()
+            # GD 17: symbol song o libggml.so (da verify tren DLL Windows + ELF
+            # dynsym .so trong APK run14) — libggml-base.so KHONG co; thu theo thu tu.
+            last_err: Exception | None = None
+            fn = None
+            for ggml_name in ("libggml.so", "libggml-base.so"):
+                try:
+                    ggml = ctypes.CDLL(ggml_name, mode=getattr(ctypes, "RTLD_GLOBAL", 0))
+                except OSError as exc:
+                    last_err = exc
+                    continue
+                try:
+                    fn = getattr(ggml, "ggml_backend_load_all")
+                except AttributeError as exc:
+                    last_err = exc
+                    continue
+                break
+            if fn is None:
+                raise LLMError(f"Không nạp được backend CPU của llama.cpp: {last_err}")
+            fn.argtypes = []
+            fn.restype = None
+            fn()
         else:
             lib_dir = find_lib_dir(cfg) or Path(_lib_dir_loaded)
             if os.name == "nt":
