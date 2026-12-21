@@ -37,6 +37,11 @@ python -m xiaozhi                # mở giao diện đồ hoạ
    (Key chỉ lưu trong file cấu hình cục bộ ở thư mục dữ liệu người dùng —
    `config.json` nằm trong `.gitignore`, **không** nằm trong mã nguồn.)
 
+   > **Android:** file cấu hình nằm trong thư mục riêng của app trên máy
+   > (không copy từ PC sang được) nên bạn **dán key ngay trên điện thoại**:
+   > mở app → **Cài đặt** → dán key vào ô *API key* → **Lưu**. Sau đó bấm
+   > **Kiểm tra kết nối** để xác nhận.
+
 Cách khác (không cần giao diện): biến môi trường
 
 ```powershell

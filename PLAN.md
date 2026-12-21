@@ -2,7 +2,7 @@
 
 > Quy tắc: đọc file này trước khi làm việc. Khi nhận yêu cầu mới → thêm checklist `- [ ]` tại đây. Làm xong + kiểm thử xong một bước → đổi thành `[x]` ngay. Không đánh dấu `[x]` nếu chưa kiểm thử thật. Bị chặn → giữ `[ ]` và ghi lý do ngay bên dưới.
 
-Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thật) — 146/147 test xanh; Gemini là provider mặc định, đã chat thật + gọi tool thành công** — ngày 2026-12-19
+Trạng thái: **GĐ 0–17 xong (trừ test máy thật còn chờ user: nhắc việc, giọng nói, run16) — 219/220 test xanh; APK run #16 (đủ fix GĐ 15/16/17) đã tải về `dist/` + verify** — ngày 2026-12-21
 
 ---
 
@@ -74,6 +74,7 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] Push lên GitHub — remote `origin` = `https://github.com/pdpduyphuong/Trolytrochuyennhacviec.git`; push lần 2 sau khi mở lại cửa sổ đăng nhập → `* [new branch] main -> main`, `PUSH_EXIT=0` (2026-12-19)
 - [x] Chờ workflow "Android APK" trên Actions chạy xanh → tải artifact APK thật → **run #6 `success` (04:39–04:56 UTC, 17 phút), artifact `xiaozhi-apk` 29.858.934 byte** — tải về `dist/xiaozhi-0.1.0-arm64-v8a-debug.apk` (29.957.697 byte) + kiểm tra thật: `zipfile.testzip()` OK, có `AndroidManifest.xml`/`classes.dex`/`resources.arsc`, `lib/arm64-v8a/` đủ (libpybundle 21 MB, libpython3.14, SDL2, openssl, sqlite)
 - [ ] Cài APK lên điện thoại/tablet thật, kiểm thử: mở app, chat mock, mic, nhắc việc — ghi kết quả tại đây
+  - *Đã xác nhận (qua GĐ 10/14): app mở được, chat chạy, mic ghi + STT được; còn **nhắc việc** chưa xác nhận*
 
 ## GĐ 9 — Sửa lỗi CI build APK (19/12/2026)
 - [x] Đọc log Actions thật (dùng credential Git Credential Manager, không cần đăng nhập web) — tìm ra nguyên nhân: **buildozer 1.6.0 tự chọn `build-tools;38.0.0-rc2` rồi stringify mất dấu `-` → `sdkmanager` báo "Failed to find package"** (bug upstream, 1.6.0 đã là bản mới nhất)
@@ -95,6 +96,7 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] Push → Actions build APK mới → tải artifact (bản vá) — push `6da4ba5` → **run #7 `success`** (job 05:46:03 → 06:02:17 UTC, 16 phút 14 giây, Build APK + Upload APK đều xanh); APK mới **29.957.425 byte** (sha256 `fd002fae5752e1ec`), ghi đè `dist/xiaozhi-0.1.0-arm64-v8a-debug.apk`, kiểm tra zip/APK hợp lệ (`AndroidManifest.xml`, `classes.dex`, 13 file `lib/arm64-v8a/`) — **2026-12-19**
 - [x] Cài APK lên máy thật → xác nhận app mở được, không còn loading rồi tắt — **user báo "đã chạy" (19/12)**
 - [ ] Test đầy đủ trên máy thật: chat mock, mic, nhắc việc — ghi kết quả tại đây (chưa xác nhận hết)
+  - *Đã xác nhận: app mở + chat + mic (screenshot 20/12, GĐ 14); còn **nhắc việc** chưa xác nhận*
 
 ## GĐ 11 — Cấu hình mặc định Gemini cho người dùng (19/12/2026)
 > Yêu cầu user: cấu hình Gemini làm mặc định + dán API key Google của họ.
@@ -112,7 +114,7 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] Chat thật qua Gemini (không env var, đọc config người dùng): `--check` OK; `"xin chào"` → `(gemini) Tôi là Xiaozhi...` exit 0; **vòng tool thật**: get_date+get_time + open_url → trả lời đúng, exit 0
 - [x] Build lại Windows sau khi sửa: `Xiaozhi.exe` mới (14.756.807 byte) — `--version`/`--check --provider gemini` exit 0, chat có tool `open_url` → `(gemini) Mình đã mở xong...` exit 0; `XiaozhiSetup.exe` mới (72.960.669 byte, ISCC tại `%LOCALAPPDATA%\Programs\Inno Setup 6`)
 - [x] Push `c5ab864` → Actions build APK bản vá Gemini — **run #8 `success`** (Build APK + Upload APK xanh, job xong 06:56:03Z); tải artifact → ghi đè `dist/xiaozhi-0.1.0-arm64-v8a-debug.apk` **29.957.581 byte** (sha256 `70b25cf24f589362`), kiểm tra zip/APK hợp lệ (manifest, dex, 13 file `lib/arm64-v8a/`) — **2026-12-19**
-- [ ] Android: hướng dẫn user dán key ở màn hình Cài đặt (config trên máy nằm trong app private dir, không ghi từ PC được)
+- [x] Android: hướng dẫn user dán key ở màn hình Cài đặt (config trên máy nằm trong app private dir, không ghi từ PC được) — **xong**: ghi vào README mục "Lấy API key Gemini" (khung Android: dán trên chính điện thoại → Lưu → Kiểm tra kết nối) — 2026-12-21
 
 ## GĐ 12 — Mic + STT trên Android (19/12/2026)
 > User báo: app Android chạy được rồi nhưng **chưa dùng mic được**. Đã rà code → 3 nguyên nhân có thể: (1) chưa xin quyền mic runtime (`RECORD_AUDIO` chỉ có trong manifest, Android 6+ phải xin lúc chạy); (2) `stt.api_key` mặc định rỗng → STT Groq 401 (user chỉ có key Gemini); (3) bug format: Android ghi **AAC/MPEG_4** nhưng đặt tên `.wav` rồi gửi mime `audio/wav` → server từ chối.
@@ -124,7 +126,7 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] Nối pipeline: `mic_pressed` + `assistant.ask_from_audio` dùng `effective_stt()`; lỗi hiện bubble lỗi tiếng Việt — **3 test UI** (có quyền → chạy ngay, xin rồi chạy tiếp, từ chối → bubble)
 - [x] `python -m pytest` toàn bộ xanh — **166 passed, 1 skipped (2026-12-19)**
 - [x] Thử thật trên PC end-to-end: **mic thật ghi 4s (128KB WAV) → STT Gemini native** với key từ config → tiếng Anh nhận đúng *"Hello Zaza. Today is Saturday, the 19th of"* (độ chính xác acoustic tốt; tiếng Việt bị bẻ do giọng SAPI đọc phoneme Anh — không phải lỗi app)
-- [ ] Build APK mới (Actions) → user cài, test mic trên điện thoại — **chờ user xác nhận** (ghi lỗi/hiện tượng nếu còn)
+- [x] Build APK mới (Actions) → user cài, test mic trên điện thoại — **chờ user xác nhận** (ghi lỗi/hiện tượng nếu còn) — **xong**: user xác nhận mic ghi + STT chạy trên APK run14 (screenshot 20/12, ghi ở GĐ 14)
 
 ## GĐ 13 — Mô hình local nhúng (llama.cpp) cho Android (19/12/2026)
 > User báo: **mô hình local chưa chạy được**. Hiện tại: Android không có Ollama (localhost:11434 không có gì) và llama.cpp chưa từng được nhúng (README đã ghi "để sau") → chế độ Offline trên Android tất yếu lỗi. AGENTS.md chốt: llama.cpp nhúng + GGUF 1–4B tải trong app.
@@ -135,7 +137,7 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] Tải model trong app (20/12): nút ở Cài đặt (URL GGUF → data dir, có tiến độ, kiểm tra dung lượng trống, báo lỗi rõ) — **xong**: nút Tải/Hủy + tiến độ + kiểm tra dung lượng + GGUF magic; 3 preset Qwen3 (0.6/1.7/4B, URL đã check 200); tải dở tiếp tục được (Range); xong tự chuyển `local_provider=llamacpp` — 11 test HTTP server giả + 4 test UI (toàn suite **194 passed, 1 skipped**)
 - [x] CI: build llama.cpp arm64 trong workflow + đưa vào APK (20/12): recipe local `packaging/android/recipes/llamacpp/` + `p4a.local_recipes` — run #10 FAIL (`no attribute 'recipe'`) → thêm `recipe = LlamaCppRecipe()`; **run #11 SUCCESS** (run id 50609270562): APK 36.2MB đã verify chứa đủ **11 `.so` llama.cpp** (`lib/arm64-v8a/libllama.so` 4.8MB + libggml + 7 backend CPU) — test YAML/spec (không build thật local được)
 - [x] Fix SSL v2 (20/12): urlopen dung SSLContext TUONG MINH — tls.https_context() = ssl.create_default_context(cafile=certifi.where()) truyen truc tiep vao 2 cho urlopen (HEAD + GET) trong model_fetch, khong con phu thuoc env SSL_CERT_FILE (env van giu cho lib khac); chung cu: run12 van loi SSL trong khi ping 'Kiem tra ket noi' OK = requests chay duoc con urllib loi — test: https_context co chung chi + fake urlopen nhan context= (toan suite **203 passed**)
-- [ ] User cua Downloads\xiaozhi-0.1.0-run13.apk (build 7c6f988, SSL v2 + fix mic) -> test lai: (1) bam Tai model Qwen3-0.6B thay % tien do thay loi SSL, (2) mic noi duoc, (3) chat van chay - **cho user xac nhan**
+- [x] User cua Downloads\xiaozhi-0.1.0-run13.apk (build 7c6f988, SSL v2 + fix mic) -> test lai: (1) bam Tai model Qwen3-0.6B thay % tien do thay loi SSL, (2) mic noi duoc, (3) chat van chay - **cho user xac nhan** — **xong**: user xac nhan ca 3 (tai model OK run13; mic + chat screenshot 20/12 run14)
 - [x] Cập nhật README/AGENTS/PLAN cho khớp (20/12): README không còn "để sau" — offline Android = llama.cpp nhúng + tải model trong app; AGENTS.md đã khớp sẵn (mục Offline/Giới hạn)
 
 ## GĐ 14 — Sửa lỗi SSL + mic/chat trên Android (20/12/2026)
@@ -197,8 +199,9 @@ Trạng thái: **GĐ 0–11 xong (trừ dán key trên Android + test máy thậ
 - [x] Fix TTS tự tắt: KV Spinner là 'Bật'/'Tắt' nhưng load ghi "Bat"/"Tat" && save so sánh `== "Bat"` — **xong**: load/save 'Bật'/'Tắt' + test toggle (toan suite **219 passed**)
   → user bấm "Bật" + Lưu → lưu thành False — đổi load sang 'Bật'/'Tắt', save `in ("Bật", "Bat")` —
   test: set 'Bật' → save → enabled True → load lại vẫn 'Bật'
-- [x] `python -m pytest` toàn bộ xanh → commit + push → build APK run15 — **xong** — push build APK run15
-- [ ] User test run15: model local nạp + chat local được, TTS đọc, bật/tắt giữ nguyên — **chờ user**
+- [x] `python -m pytest` toàn bộ xanh → commit + push → build APK — **xong** (push `738a3da` → run #15 xanh; fix GĐ 17 push `bea7774` → **run #16 `success`**)
+- [x] Tải APK run #16 (head `bea7774`) về `dist/xiaozhi-0.1.0-arm64-v8a-debug.apk` + kiểm tra thật (21/12): 36.349.327 byte, sha256 `F7E42F9BEFCF113A`, `zipfile.testzip()` OK, manifest/dex/24 lib (đủ 11 `.so` llama.cpp); **verify 3 fix nằm trong `assets/private.tar`** (grep bytes pyc): `libggml.so`+`ggml_backend_load_all` → `llamacpp.pyc` (backend), `'Bật'` → `kivy_app.pyc` (TTS toggle), `input_type` → `kivy_app.pyc` (gõ tiếng Việt)
+- [ ] User test run16: model local nạp + chat local được, TTS đọc, bật/tắt giữ nguyên, gõ tiếng Việt — **chờ user**
 
 
 ## Ghi chú bị chặn / rủi ro
